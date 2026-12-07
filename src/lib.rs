@@ -361,7 +361,7 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "erl" | "hrl" => Erlang,
         "feature" => Gherkin,
         "fs" | "fsx" => FSharp,
-        "vert" | "tesc" | "tese" | "geom" | "frag" | "comp" => Glsl,
+        "vert" | "tesc" | "tese" | "geom" | "frag" | "comp" | "vs" => Glsl,
         "go" => Go,
         "groovy" => Groovy,
         "h" | "hh" | "hpp" | "hxx" => CCppHeader,
