@@ -273,6 +273,7 @@ doesn't ask, and counts the files as the first language listed (Perl for `.pl`).
 - Tsx
 - Twig
 - UnrealScript
+- Verilog
 - VHDL
 - VimL
 - Wenyan

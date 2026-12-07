@@ -166,6 +166,7 @@ pub enum Lang {
     Tsx,
     Twig,
     UnrealScript,
+    Verilog,
     VimScript,
     Vhdl,
     Vue,
@@ -309,6 +310,7 @@ impl Lang {
             Tsx              => "Typescript JSX",
             Twig             => "Twig",
             UnrealScript     => "UnrealScript",
+            Verilog          => "Verilog",
             VimScript        => "VimL",
             Vhdl             => "VHDL",
             Vue              => "Vue",
@@ -336,6 +338,7 @@ impl fmt::Display for Lang {
 pub fn ambiguous_langs(ext: &str) -> Option<&'static [Lang]> {
     match ext {
         "pl" => Some(&[Perl, Prolog]),
+        "v" => Some(&[Coq, Verilog]),
         _ => None,
     }
 }
@@ -505,6 +508,7 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "sv" | "svh" => SystemVerilog,
         "wy" => Wenyan,
         "mojo" | "🔥" => Mojo,
+        "vh" => Verilog,
         // Probably dumb to just default to C.
         _ => Unrecognized,
     }
@@ -613,6 +617,7 @@ pub fn counter_config_for_lang<'a>(lang: Lang) -> (SmallVec<[&'a str; 3]>, Small
         Vhdl => (smallvec!["--"], smallvec![]),
         SystemVerilog => c_style,
         Wenyan => no_comments,
+        Verilog => c_style,
 
         Unrecognized => unreachable!(),
     }
