@@ -104,6 +104,7 @@ pub enum Lang {
     LinkerScript,
     Lean,
     Lisp,
+    Liquid,
     Lua,
     Make,
     Makefile,
@@ -236,6 +237,7 @@ impl Lang {
             LinkerScript => "LinkerScript",
             Lean => "Lean",
             Lisp => "Lisp",
+            Liquid => "Liquid",
             Lua => "Lua",
             Make => "Make",
             Makefile => "Makefile",
@@ -461,6 +463,7 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "pyx" | "pxd" | "pxi" => Cython,
         "gd" => GDScript,
         "nu" => Nushell,
+        "liquid" => Liquid,
         // Probably dumb to just default to C.
         _ => Unrecognized,
     }
@@ -560,6 +563,7 @@ pub fn counter_config_for_lang<'a>(lang: Lang) -> (SmallVec<[&'a str; 3]>, Small
         Cython => sh_style,
         GDScript => sh_style,
         Nushell => sh_style,
+        Liquid => (smallvec![], smallvec![("{% comment %}", "{% endcomment %}"), ("<!--", "-->")]),
 
         Unrecognized => unreachable!(),
     }
