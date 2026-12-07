@@ -240,3 +240,18 @@ test_count![PYTHON_DOCSTRING,
             python_docstring_comment,
             python_docstring_blank,
             python_docstring_lines];
+
+const PYTHON_DOUBLE_DOCSTRING: &'static str = "tests/data/docstring_double.py";
+const PYTHON_DOUBLE_DOCSTRING_EXPECTED: Count = Count {
+    code: 3,
+    blank: 0,
+    comment: 3,
+    lines: 3+0+3,
+};
+test_count![PYTHON_DOUBLE_DOCSTRING,
+            PYTHON_DOUBLE_DOCSTRING_EXPECTED,
+            python_double_docstring_count,
+            python_double_docstring_code,
+            python_double_docstring_comment,
+            python_double_docstring_blank,
+            python_double_docstring_lines];
