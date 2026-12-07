@@ -255,6 +255,7 @@ ignore files with `loc -u`, and include hidden files/dirs with `loc -uu`.
 - Toml
 - TypeScript
 - Tsx
+- Twig
 - UnrealScript
 - VimL
 - Wolfram

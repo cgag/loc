@@ -157,6 +157,7 @@ pub enum Lang {
     Toml,
     TypeScript,
     Tsx,
+    Twig,
     UnrealScript,
     VimScript,
     Vue,
@@ -292,6 +293,7 @@ impl Lang {
             Toml             => "Toml",
             TypeScript       => "TypeScript",
             Tsx              => "Typescript JSX",
+            Twig             => "Twig",
             UnrealScript     => "UnrealScript",
             VimScript        => "VimL",
             Vue              => "Vue",
@@ -470,6 +472,7 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "liquid" => Liquid,
         "jsp" | "jspf" | "jspx" => Jsp,
         "adoc" | "asciidoc" => AsciiDoc,
+        "twig" => Twig,
         // Probably dumb to just default to C.
         _ => Unrecognized,
     }
@@ -572,6 +575,7 @@ pub fn counter_config_for_lang<'a>(lang: Lang) -> (SmallVec<[&'a str; 3]>, Small
         Liquid => (smallvec![], smallvec![("{% comment %}", "{% endcomment %}"), ("<!--", "-->")]),
         Jsp => (smallvec![], smallvec![("<%--", "--%>"), ("<!--", "-->")]),
         AsciiDoc => (smallvec!["//"], smallvec![]),
+        Twig => (smallvec![], smallvec![("{#", "#}"), ("<!--", "-->")]),
 
         Unrecognized => unreachable!(),
     }
