@@ -175,6 +175,7 @@ ignore files with `loc -u`, and include hidden files/dirs with `loc -uu`.
 - CSS
 - CUDA
 - CUDA Header
+- Cython
 - D
 - Dart
 - DeviceTree

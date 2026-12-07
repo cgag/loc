@@ -65,6 +65,7 @@ pub enum Lang {
     Cpp,
     Crystal,
     Css,
+    Cython,
     CUDA,
     CUDAHeader,
     D,
@@ -194,6 +195,7 @@ impl Lang {
             Cpp => "C++",
             Crystal => "Crystal",
             Css => "CSS",
+            Cython => "Cython",
             CUDA => "CUDA",
             CUDAHeader => "CUDA Header",
             D => "D",
@@ -452,6 +454,7 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "zig" => Zig,
         "zsh" => Zsh,
         "hx" => Haxe,
+        "pyx" | "pxd" | "pxi" => Cython,
         // Probably dumb to just default to C.
         _ => Unrecognized,
     }
@@ -548,6 +551,7 @@ pub fn counter_config_for_lang<'a>(lang: Lang) -> (SmallVec<[&'a str; 3]>, Small
         | Kotlin | Less | LinkerScript | ObjectiveC | ObjectiveCpp | OpenCl | Qcl | Sass | Scala | Swift
         | TypeScript | Tsx | UnrealScript | Stylus | Qml | Haxe | Groovy | Reason | Solidity | Ron => c_style,
 
+        Cython => sh_style,
 
         Unrecognized => unreachable!(),
     }
