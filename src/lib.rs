@@ -338,6 +338,7 @@ impl fmt::Display for Lang {
 pub fn ambiguous_langs(ext: &str) -> Option<&'static [Lang]> {
     match ext {
         "pl" => Some(&[Perl, Prolog]),
+        "fs" => Some(&[FSharp, Glsl]),
         "v" => Some(&[Coq, Verilog]),
         _ => None,
     }
