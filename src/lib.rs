@@ -594,7 +594,7 @@ pub fn counter_config_for_lang<'a>(lang: Lang) -> (SmallVec<[&'a str; 3]>, Small
         Nushell => sh_style,
         Liquid => (smallvec![], smallvec![("{% comment %}", "{% endcomment %}"), ("<!--", "-->")]),
         Jsp => (smallvec![], smallvec![("<%--", "--%>"), ("<!--", "-->")]),
-        AsciiDoc => (smallvec!["//"], smallvec![]),
+        AsciiDoc => (smallvec!["//"], smallvec![("////", "////")]),
         Twig => (smallvec![], smallvec![("{#", "#}"), ("<!--", "-->")]),
         Slim => (smallvec!["/"], smallvec![]),
         Pug => (smallvec!["//"], smallvec![]),
