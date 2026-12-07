@@ -244,6 +244,7 @@ ignore files with `loc -u`, and include hidden files/dirs with `loc -uu`.
 - SaltStack
 - Sass
 - Scala
+- Slim
 - SML
 - Solidity
 - SQL

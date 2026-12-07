@@ -142,6 +142,7 @@ pub enum Lang {
     RubyHtml,
     Rust,
     SaltStack,
+    Slim,
     Sass,
     Scala,
     Sml,
@@ -278,6 +279,7 @@ impl Lang {
             RubyHtml         => "RubyHtml",
             Rust             => "Rust",
             SaltStack        => "SaltStack",
+            Slim             => "Slim",
             Sass             => "Sass",
             Scala            => "Scala",
             Sml              => "SML",
@@ -473,6 +475,7 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "jsp" | "jspf" | "jspx" => Jsp,
         "adoc" | "asciidoc" => AsciiDoc,
         "twig" => Twig,
+        "slim" => Slim,
         // Probably dumb to just default to C.
         _ => Unrecognized,
     }
@@ -576,6 +579,7 @@ pub fn counter_config_for_lang<'a>(lang: Lang) -> (SmallVec<[&'a str; 3]>, Small
         Jsp => (smallvec![], smallvec![("<%--", "--%>"), ("<!--", "-->")]),
         AsciiDoc => (smallvec!["//"], smallvec![]),
         Twig => (smallvec![], smallvec![("{#", "#}"), ("<!--", "-->")]),
+        Slim => (smallvec!["/"], smallvec![]),
 
         Unrecognized => unreachable!(),
     }
