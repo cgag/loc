@@ -225,3 +225,18 @@ test_count![SOLIDITY,
             solidity_comment,
             solidity_blank,
             solidity_lines];
+
+const PYTHON_DOCSTRING: &'static str = "tests/data/docstring.py";
+const PYTHON_DOCSTRING_EXPECTED: Count = Count {
+    code: 4,
+    blank: 1,
+    comment: 4,
+    lines: 4+1+4,
+};
+test_count![PYTHON_DOCSTRING,
+            PYTHON_DOCSTRING_EXPECTED,
+            python_docstring_count,
+            python_docstring_code,
+            python_docstring_comment,
+            python_docstring_blank,
+            python_docstring_lines];

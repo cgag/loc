@@ -721,6 +721,16 @@ pub fn count(filepath: &str) -> Count {
         let contains_utf8 = (0..line_len).any(|i| !line.is_char_boundary(i));
 
         'outer: while pos < line_len {
+            // Check for the end of the current comment before looking for starts, so
+            // comments whose start and end are the same (like ''' in Python) can close.
+            if let Some((_, end)) = multi_stack.last() {
+                if line.as_bytes()[pos..].starts_with(end.as_bytes()) {
+                    pos += end.len();
+                    let _ = multi_stack.pop();
+                    continue 'outer;
+                }
+            }
+
             for multi in multis.iter() {
                 let (start, end) = multi;
                 let start_len = start.len();
@@ -742,16 +752,10 @@ pub fn count(filepath: &str) -> Count {
                 if pos + start_len <= line_len && &line[pos..pos + start_len] == *start {
                     pos += start_len;
                     multi_stack.push(*multi);
-                    continue;
+                    continue 'outer;
                 }
 
-                if !multi_stack.is_empty() {
-                    let (_, mut end) = multi_stack.last().expect("stack last");
-                    if pos+end.len() <= line_len && &line[pos..pos+end.len()] == end {
-                        let _ = multi_stack.pop();
-                        pos += end.len();
-                    }
-                } else if multi_stack.is_empty() && pos < line_len && !&line[pos..pos + 1].chars().next().expect("whitespace check").is_whitespace() {
+                if multi_stack.is_empty() && pos < line_len && !&line[pos..pos + 1].chars().next().expect("whitespace check").is_whitespace() {
                     found_code += 1;
                 }
             }
