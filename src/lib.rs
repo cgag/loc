@@ -10,6 +10,8 @@ use std::io::prelude::*;
 use memchr::memchr;
 use smallvec::*;
 
+pub mod mapping;
+
 // Why is it called partialEq?
 #[derive(Debug, PartialEq, Default, Clone)]
 pub struct Count {
@@ -326,6 +328,15 @@ impl Lang {
 impl fmt::Display for Lang {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         f.pad(self.to_s())
+    }
+}
+
+/// Languages that share a file extension. The first one is what we count the
+/// files as unless the user has said otherwise for the project (see mapping.rs).
+pub fn ambiguous_langs(ext: &str) -> Option<&'static [Lang]> {
+    match ext {
+        "pl" => Some(&[Perl, Prolog]),
+        _ => None,
     }
 }
 
@@ -649,7 +660,10 @@ impl<'a> Iterator for ByteLinesState<'a> {
 // TODO(cgag): do we have to worry about the case of single line comments being nested in multis?
 // I dn't think so but i should think about it.
 pub fn count(filepath: &str) -> Count {
-    let lang = lang_from_ext(filepath);
+    count_lang(filepath, lang_from_ext(filepath))
+}
+
+pub fn count_lang(filepath: &str, lang: Lang) -> Count {
     let (singles, multis) = counter_config_for_lang(lang);
 
     let mfile = File::open(filepath);
