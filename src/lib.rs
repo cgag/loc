@@ -89,6 +89,7 @@ pub enum Lang {
     Handlebars,
     Haskell,
     Hex,
+    Hlsl,
     Html,
     INI,
     Idris,
@@ -227,6 +228,7 @@ impl Lang {
             Handlebars => "Handlebars",
             Haskell => "Haskell",
             Hex => "Hex",
+            Hlsl => "HLSL",
             Html => "HTML",
             INI => "INI",
             Idris => "Idris",
@@ -479,6 +481,7 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "twig" => Twig,
         "slim" => Slim,
         "pug" | "jade" => Pug,
+        "hlsl" | "hlsli" | "fxh" | "cg" | "cginc" | "shader" => Hlsl,
         // Probably dumb to just default to C.
         _ => Unrecognized,
     }
@@ -584,6 +587,7 @@ pub fn counter_config_for_lang<'a>(lang: Lang) -> (SmallVec<[&'a str; 3]>, Small
         Twig => (smallvec![], smallvec![("{#", "#}"), ("<!--", "-->")]),
         Slim => (smallvec!["/"], smallvec![]),
         Pug => (smallvec!["//"], smallvec![]),
+        Hlsl => c_style,
 
         Unrecognized => unreachable!(),
     }
