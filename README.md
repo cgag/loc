@@ -252,6 +252,7 @@ ignore files with `loc -u`, and include hidden files/dirs with `loc -uu`.
 - SQL
 - Stylus
 - Swift
+- SystemVerilog
 - Tcl
 - Terraform
 - TeX

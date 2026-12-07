@@ -153,6 +153,7 @@ pub enum Lang {
     Stylus,
     Svelte,
     Swift,
+    SystemVerilog,
     Tcl,
     Terraform,
     Tex,
@@ -293,6 +294,7 @@ impl Lang {
             Stylus           => "Stylus",
             Svelte           => "Svelte",
             Swift            => "Swift",
+            SystemVerilog    => "SystemVerilog",
             Tcl              => "Tcl",
             Terraform        => "Terraform",
             Tex              => "TeX",
@@ -485,6 +487,7 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "pug" | "jade" => Pug,
         "hlsl" | "hlsli" | "fxh" | "cg" | "cginc" | "shader" => Hlsl,
         "vhd" | "vhdl" => Vhdl,
+        "sv" | "svh" => SystemVerilog,
         // Probably dumb to just default to C.
         _ => Unrecognized,
     }
@@ -592,6 +595,7 @@ pub fn counter_config_for_lang<'a>(lang: Lang) -> (SmallVec<[&'a str; 3]>, Small
         Pug => (smallvec!["//"], smallvec![]),
         Hlsl => c_style,
         Vhdl => (smallvec!["--"], smallvec![]),
+        SystemVerilog => c_style,
 
         Unrecognized => unreachable!(),
     }
