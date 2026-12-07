@@ -94,6 +94,7 @@ pub enum Lang {
     IntelHex,
     Isabelle,
     Jai,
+    Jsp,
     Java,
     JavaScript,
     Json,
@@ -227,6 +228,7 @@ impl Lang {
             IntelHex => "Intel Hex",
             Isabelle => "Isabelle",
             Jai => "Jai",
+            Jsp => "JSP",
             Java => "Java",
             JavaScript => "JavaScript",
             Json => "JSON",
@@ -464,6 +466,7 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "gd" => GDScript,
         "nu" => Nushell,
         "liquid" => Liquid,
+        "jsp" | "jspf" | "jspx" => Jsp,
         // Probably dumb to just default to C.
         _ => Unrecognized,
     }
@@ -564,6 +567,7 @@ pub fn counter_config_for_lang<'a>(lang: Lang) -> (SmallVec<[&'a str; 3]>, Small
         GDScript => sh_style,
         Nushell => sh_style,
         Liquid => (smallvec![], smallvec![("{% comment %}", "{% endcomment %}"), ("<!--", "-->")]),
+        Jsp => (smallvec![], smallvec![("<%--", "--%>"), ("<!--", "-->")]),
 
         Unrecognized => unreachable!(),
     }

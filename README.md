@@ -200,6 +200,7 @@ ignore files with `loc -u`, and include hidden files/dirs with `loc -uu`.
 - Java
 - JavaScript
 - JSON
+- JSP
 - Jsx
 - Julia
 - Kotlin
