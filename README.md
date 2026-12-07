@@ -231,6 +231,7 @@ ignore files with `loc -u`, and include hidden files/dirs with `loc -uu`.
 - PowerShell
 - Prolog
 - Protobuf
+- Pug
 - Pyret
 - Python
 - Qcl

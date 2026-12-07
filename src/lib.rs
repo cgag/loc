@@ -128,6 +128,7 @@ pub enum Lang {
     Prolog,
     Protobuf,
     Puppet,
+    Pug,
     PureScript,
     Pyret,
     Python,
@@ -265,6 +266,7 @@ impl Lang {
             Prolog => "Prolog",
             Protobuf => "Protobuf",
             Puppet => "Puppet",
+            Pug => "Pug",
             PureScript => "PureScript",
             Pyret => "Pyret",
             Python => "Python",
@@ -476,6 +478,7 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "adoc" | "asciidoc" => AsciiDoc,
         "twig" => Twig,
         "slim" => Slim,
+        "pug" | "jade" => Pug,
         // Probably dumb to just default to C.
         _ => Unrecognized,
     }
@@ -580,6 +583,7 @@ pub fn counter_config_for_lang<'a>(lang: Lang) -> (SmallVec<[&'a str; 3]>, Small
         AsciiDoc => (smallvec!["//"], smallvec![]),
         Twig => (smallvec![], smallvec![("{#", "#}"), ("<!--", "-->")]),
         Slim => (smallvec!["/"], smallvec![]),
+        Pug => (smallvec!["//"], smallvec![]),
 
         Unrecognized => unreachable!(),
     }
