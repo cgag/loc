@@ -366,7 +366,7 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "groovy" => Groovy,
         "h" | "hh" | "hpp" | "hxx" => CCppHeader,
         "hbs" | "handlebars" => Handlebars,
-        "hs" => Haskell,
+        "hs" | "chs" => Haskell,
         "html" => Html,
         "idr" | "lidr" => Idris,
         "ini" => INI,
