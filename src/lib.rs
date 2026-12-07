@@ -167,6 +167,7 @@ pub enum Lang {
     Vhdl,
     Vue,
     Wolfram,
+    Wenyan,
     XML,
     Yacc,
     Yaml,
@@ -308,6 +309,7 @@ impl Lang {
             Vhdl             => "VHDL",
             Vue              => "Vue",
             Wolfram          => "Wolfram",
+            Wenyan           => "Wenyan",
             XML              => "XML",
             Yacc             => "Yacc",
             Yaml             => "YAML",
@@ -488,6 +490,7 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "hlsl" | "hlsli" | "fxh" | "cg" | "cginc" | "shader" => Hlsl,
         "vhd" | "vhdl" => Vhdl,
         "sv" | "svh" => SystemVerilog,
+        "wy" => Wenyan,
         // Probably dumb to just default to C.
         _ => Unrecognized,
     }
@@ -596,6 +599,7 @@ pub fn counter_config_for_lang<'a>(lang: Lang) -> (SmallVec<[&'a str; 3]>, Small
         Hlsl => c_style,
         Vhdl => (smallvec!["--"], smallvec![]),
         SystemVerilog => c_style,
+        Wenyan => no_comments,
 
         Unrecognized => unreachable!(),
     }

@@ -263,6 +263,7 @@ ignore files with `loc -u`, and include hidden files/dirs with `loc -uu`.
 - UnrealScript
 - VHDL
 - VimL
+- Wenyan
 - Wolfram
 - XML
 - Yacc
