@@ -155,6 +155,7 @@ ignore files with `loc -u`, and include hidden files/dirs with `loc -uu`.
 - Ada
 - Agda
 - AmbientTalk
+- AsciiDoc
 - ASP
 - ASP.NET
 - Assembly

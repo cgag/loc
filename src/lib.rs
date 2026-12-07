@@ -40,6 +40,7 @@ pub struct LangTotal {
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Copy, Clone)]
 pub enum Lang {
     ActionScript,
+    AsciiDoc,
     Ada,
     Agda,
     AmbientTalk,
@@ -174,6 +175,7 @@ impl Lang {
     pub fn to_s(&self) -> &str {
         match *self {
             ActionScript     => "ActionScript",
+            AsciiDoc         => "AsciiDoc",
             Ada              => "Ada",
             Agda             => "Agda",
             AmbientTalk      => "AmbientTalk",
@@ -467,6 +469,7 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "nu" => Nushell,
         "liquid" => Liquid,
         "jsp" | "jspf" | "jspx" => Jsp,
+        "adoc" | "asciidoc" => AsciiDoc,
         // Probably dumb to just default to C.
         _ => Unrecognized,
     }
@@ -568,6 +571,7 @@ pub fn counter_config_for_lang<'a>(lang: Lang) -> (SmallVec<[&'a str; 3]>, Small
         Nushell => sh_style,
         Liquid => (smallvec![], smallvec![("{% comment %}", "{% endcomment %}"), ("<!--", "-->")]),
         Jsp => (smallvec![], smallvec![("<%--", "--%>"), ("<!--", "-->")]),
+        AsciiDoc => (smallvec!["//"], smallvec![]),
 
         Unrecognized => unreachable!(),
     }
