@@ -163,6 +163,7 @@ pub enum Lang {
     Twig,
     UnrealScript,
     VimScript,
+    Vhdl,
     Vue,
     Wolfram,
     XML,
@@ -302,6 +303,7 @@ impl Lang {
             Twig             => "Twig",
             UnrealScript     => "UnrealScript",
             VimScript        => "VimL",
+            Vhdl             => "VHDL",
             Vue              => "Vue",
             Wolfram          => "Wolfram",
             XML              => "XML",
@@ -482,6 +484,7 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "slim" => Slim,
         "pug" | "jade" => Pug,
         "hlsl" | "hlsli" | "fxh" | "cg" | "cginc" | "shader" => Hlsl,
+        "vhd" | "vhdl" => Vhdl,
         // Probably dumb to just default to C.
         _ => Unrecognized,
     }
@@ -588,6 +591,7 @@ pub fn counter_config_for_lang<'a>(lang: Lang) -> (SmallVec<[&'a str; 3]>, Small
         Slim => (smallvec!["/"], smallvec![]),
         Pug => (smallvec!["//"], smallvec![]),
         Hlsl => c_style,
+        Vhdl => (smallvec!["--"], smallvec![]),
 
         Unrecognized => unreachable!(),
     }

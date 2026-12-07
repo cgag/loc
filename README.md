@@ -260,6 +260,7 @@ ignore files with `loc -u`, and include hidden files/dirs with `loc -uu`.
 - Tsx
 - Twig
 - UnrealScript
+- VHDL
 - VimL
 - Wolfram
 - XML
