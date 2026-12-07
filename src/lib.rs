@@ -77,6 +77,7 @@ pub enum Lang {
     Elm,
     Erlang,
     Forth,
+    GDScript,
     FortranLegacy,
     FortranModern,
     FSharp,
@@ -207,6 +208,7 @@ impl Lang {
             Elm => "Elm",
             Erlang => "Erlang",
             Forth => "Forth",
+            GDScript => "GDScript",
             FortranLegacy => "FORTRAN Legacy",
             FortranModern => "FORTRAN Modern",
             FSharp => "F#",
@@ -455,6 +457,7 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "zsh" => Zsh,
         "hx" => Haxe,
         "pyx" | "pxd" | "pxi" => Cython,
+        "gd" => GDScript,
         // Probably dumb to just default to C.
         _ => Unrecognized,
     }
@@ -552,6 +555,7 @@ pub fn counter_config_for_lang<'a>(lang: Lang) -> (SmallVec<[&'a str; 3]>, Small
         | TypeScript | Tsx | UnrealScript | Stylus | Qml | Haxe | Groovy | Reason | Solidity | Ron => c_style,
 
         Cython => sh_style,
+        GDScript => sh_style,
 
         Unrecognized => unreachable!(),
     }
