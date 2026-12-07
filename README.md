@@ -214,6 +214,7 @@ ignore files with `loc -u`, and include hidden files/dirs with `loc -uu`.
 - Mustache
 - Nim
 - Nix
+- Nushell
 - Objective-C
 - Objective-C++
 - OCaml

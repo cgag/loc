@@ -111,6 +111,7 @@ pub enum Lang {
     Mustache,
     Nim,
     Nix,
+    Nushell,
     OCaml,
     ObjectiveC,
     ObjectiveCpp,
@@ -242,6 +243,7 @@ impl Lang {
             Mustache => "Mustache",
             Nim => "Nim",
             Nix => "Nix",
+            Nushell => "Nushell",
             OCaml => "OCaml",
             ObjectiveC => "Objective-C",
             ObjectiveCpp => "Objective-C++",
@@ -458,6 +460,7 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "hx" => Haxe,
         "pyx" | "pxd" | "pxi" => Cython,
         "gd" => GDScript,
+        "nu" => Nushell,
         // Probably dumb to just default to C.
         _ => Unrecognized,
     }
@@ -556,6 +559,7 @@ pub fn counter_config_for_lang<'a>(lang: Lang) -> (SmallVec<[&'a str; 3]>, Small
 
         Cython => sh_style,
         GDScript => sh_style,
+        Nushell => sh_style,
 
         Unrecognized => unreachable!(),
     }
