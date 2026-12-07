@@ -418,7 +418,7 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "proto" => Protobuf,
         "purs" => PureScript,
         "arr" => Pyret,
-        "py" => Python,
+        "py" | "pyw" => Python,
         "r" => R,
         "rake" | "rb" => Ruby,
         "re" | "rei" => Reason,
