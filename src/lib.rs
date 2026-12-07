@@ -109,6 +109,7 @@ pub enum Lang {
     Lisp,
     Liquid,
     Lua,
+    Mojo,
     Make,
     Makefile,
     Markdown,
@@ -251,6 +252,7 @@ impl Lang {
             Lisp => "Lisp",
             Liquid => "Liquid",
             Lua => "Lua",
+            Mojo => "Mojo",
             Make => "Make",
             Makefile => "Makefile",
             Markdown => "Markdown",
@@ -491,6 +493,7 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "vhd" | "vhdl" => Vhdl,
         "sv" | "svh" => SystemVerilog,
         "wy" => Wenyan,
+        "mojo" | "🔥" => Mojo,
         // Probably dumb to just default to C.
         _ => Unrecognized,
     }
@@ -600,6 +603,7 @@ pub fn counter_config_for_lang<'a>(lang: Lang) -> (SmallVec<[&'a str; 3]>, Small
         Vhdl => (smallvec!["--"], smallvec![]),
         SystemVerilog => c_style,
         Wenyan => no_comments,
+        Mojo => sh_style,
 
         Unrecognized => unreachable!(),
     }

@@ -215,6 +215,7 @@ ignore files with `loc -u`, and include hidden files/dirs with `loc -uu`.
 - Make
 - Makefile
 - Markdown
+- Mojo
 - Mustache
 - Nim
 - Nix
