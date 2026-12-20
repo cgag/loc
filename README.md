@@ -149,12 +149,24 @@ Ignored and hidden files:
 By default, loc respects .gitignore/.ignore files, and ignores hidden files and directories.  You can count disregard
 ignore files with `loc -u`, and include hidden files/dirs with `loc -uu`.
 
+Extensions shared by several languages:
+
+Some extensions are used by more than one language, like `.pl` (Perl and Prolog). When loc finds such files in a
+project it asks which language the project uses, and saves the answer in `~/.config/loc-mapping.txt`. A project
+is the nearest directory with a `.git` in it, or the directory loc was run on. When loc isn't run in a terminal it
+doesn't ask, and counts the files as the first language listed (Perl for `.pl`). The file has one line per choice:
+
+```
+.pl Prolog /Users/me/Projects/some-project
+```
+
 ### Supported Languages
 
 - ActionScript
 - Ada
 - Agda
 - AmbientTalk
+- AsciiDoc
 - ASP
 - ASP.NET
 - Assembly
@@ -175,6 +187,7 @@ ignore files with `loc -u`, and include hidden files/dirs with `loc -uu`.
 - CSS
 - CUDA
 - CUDA Header
+- Cython
 - D
 - Dart
 - DeviceTree
@@ -183,12 +196,14 @@ ignore files with `loc -u`, and include hidden files/dirs with `loc -uu`.
 - FORTRAN Legacy
 - FORTRAN Modern
 - F# (Fsharp)
+- GDScript
 - GLSL
 - Go
 - Groovy
 - Handlebars
 - Haskell
 - Hex
+- HLSL
 - HTML
 - Idris
 - INI
@@ -198,20 +213,24 @@ ignore files with `loc -u`, and include hidden files/dirs with `loc -uu`.
 - Java
 - JavaScript
 - JSON
+- JSP
 - Jsx
 - Julia
 - Kotlin
 - Lean
 - Less
 - LinkerScript
+- Liquid
 - Lisp
 - Lua
 - Make
 - Makefile
 - Markdown
+- Mojo
 - Mustache
 - Nim
 - Nix
+- Nushell
 - Objective-C
 - Objective-C++
 - OCaml
@@ -225,6 +244,7 @@ ignore files with `loc -u`, and include hidden files/dirs with `loc -uu`.
 - PowerShell
 - Prolog
 - Protobuf
+- Pug
 - Pyret
 - Python
 - Qcl
@@ -238,19 +258,25 @@ ignore files with `loc -u`, and include hidden files/dirs with `loc -uu`.
 - SaltStack
 - Sass
 - Scala
+- Slim
 - SML
 - Solidity
 - SQL
 - Stylus
 - Swift
+- SystemVerilog
 - Tcl
 - Terraform
 - TeX
 - Toml
 - TypeScript
 - Tsx
+- Twig
 - UnrealScript
+- Verilog
+- VHDL
 - VimL
+- Wenyan
 - Wolfram
 - XML
 - Yacc

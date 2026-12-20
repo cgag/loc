@@ -10,6 +10,8 @@ use std::io::prelude::*;
 use memchr::memchr;
 use smallvec::*;
 
+pub mod mapping;
+
 // Why is it called partialEq?
 #[derive(Debug, PartialEq, Default, Clone)]
 pub struct Count {
@@ -40,6 +42,7 @@ pub struct LangTotal {
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Copy, Clone)]
 pub enum Lang {
     ActionScript,
+    AsciiDoc,
     Ada,
     Agda,
     AmbientTalk,
@@ -65,6 +68,7 @@ pub enum Lang {
     Cpp,
     Crystal,
     Css,
+    Cython,
     CUDA,
     CUDAHeader,
     D,
@@ -76,6 +80,7 @@ pub enum Lang {
     Elm,
     Erlang,
     Forth,
+    GDScript,
     FortranLegacy,
     FortranModern,
     FSharp,
@@ -86,12 +91,14 @@ pub enum Lang {
     Handlebars,
     Haskell,
     Hex,
+    Hlsl,
     Html,
     INI,
     Idris,
     IntelHex,
     Isabelle,
     Jai,
+    Jsp,
     Java,
     JavaScript,
     Json,
@@ -102,13 +109,16 @@ pub enum Lang {
     LinkerScript,
     Lean,
     Lisp,
+    Liquid,
     Lua,
+    Mojo,
     Make,
     Makefile,
     Markdown,
     Mustache,
     Nim,
     Nix,
+    Nushell,
     OCaml,
     ObjectiveC,
     ObjectiveCpp,
@@ -122,6 +132,7 @@ pub enum Lang {
     Prolog,
     Protobuf,
     Puppet,
+    Pug,
     PureScript,
     Pyret,
     Python,
@@ -136,6 +147,7 @@ pub enum Lang {
     RubyHtml,
     Rust,
     SaltStack,
+    Slim,
     Sass,
     Scala,
     Sml,
@@ -144,6 +156,7 @@ pub enum Lang {
     Stylus,
     Svelte,
     Swift,
+    SystemVerilog,
     Tcl,
     Terraform,
     Tex,
@@ -151,10 +164,14 @@ pub enum Lang {
     Toml,
     TypeScript,
     Tsx,
+    Twig,
     UnrealScript,
+    Verilog,
     VimScript,
+    Vhdl,
     Vue,
     Wolfram,
+    Wenyan,
     XML,
     Yacc,
     Yaml,
@@ -169,6 +186,7 @@ impl Lang {
     pub fn to_s(&self) -> &str {
         match *self {
             ActionScript     => "ActionScript",
+            AsciiDoc         => "AsciiDoc",
             Ada              => "Ada",
             Agda             => "Agda",
             AmbientTalk      => "AmbientTalk",
@@ -194,6 +212,7 @@ impl Lang {
             Cpp => "C++",
             Crystal => "Crystal",
             Css => "CSS",
+            Cython => "Cython",
             CUDA => "CUDA",
             CUDAHeader => "CUDA Header",
             D => "D",
@@ -205,6 +224,7 @@ impl Lang {
             Elm => "Elm",
             Erlang => "Erlang",
             Forth => "Forth",
+            GDScript => "GDScript",
             FortranLegacy => "FORTRAN Legacy",
             FortranModern => "FORTRAN Modern",
             FSharp => "F#",
@@ -215,12 +235,14 @@ impl Lang {
             Handlebars => "Handlebars",
             Haskell => "Haskell",
             Hex => "Hex",
+            Hlsl => "HLSL",
             Html => "HTML",
             INI => "INI",
             Idris => "Idris",
             IntelHex => "Intel Hex",
             Isabelle => "Isabelle",
             Jai => "Jai",
+            Jsp => "JSP",
             Java => "Java",
             JavaScript => "JavaScript",
             Json => "JSON",
@@ -231,13 +253,16 @@ impl Lang {
             LinkerScript => "LinkerScript",
             Lean => "Lean",
             Lisp => "Lisp",
+            Liquid => "Liquid",
             Lua => "Lua",
+            Mojo => "Mojo",
             Make => "Make",
             Makefile => "Makefile",
             Markdown => "Markdown",
             Mustache => "Mustache",
             Nim => "Nim",
             Nix => "Nix",
+            Nushell => "Nushell",
             OCaml => "OCaml",
             ObjectiveC => "Objective-C",
             ObjectiveCpp => "Objective-C++",
@@ -251,6 +276,7 @@ impl Lang {
             Prolog => "Prolog",
             Protobuf => "Protobuf",
             Puppet => "Puppet",
+            Pug => "Pug",
             PureScript => "PureScript",
             Pyret => "Pyret",
             Python => "Python",
@@ -265,6 +291,7 @@ impl Lang {
             RubyHtml         => "RubyHtml",
             Rust             => "Rust",
             SaltStack        => "SaltStack",
+            Slim             => "Slim",
             Sass             => "Sass",
             Scala            => "Scala",
             Sml              => "SML",
@@ -273,6 +300,7 @@ impl Lang {
             Stylus           => "Stylus",
             Svelte           => "Svelte",
             Swift            => "Swift",
+            SystemVerilog    => "SystemVerilog",
             Tcl              => "Tcl",
             Terraform        => "Terraform",
             Tex              => "TeX",
@@ -280,10 +308,14 @@ impl Lang {
             Toml             => "Toml",
             TypeScript       => "TypeScript",
             Tsx              => "Typescript JSX",
+            Twig             => "Twig",
             UnrealScript     => "UnrealScript",
+            Verilog          => "Verilog",
             VimScript        => "VimL",
+            Vhdl             => "VHDL",
             Vue              => "Vue",
             Wolfram          => "Wolfram",
+            Wenyan           => "Wenyan",
             XML              => "XML",
             Yacc             => "Yacc",
             Yaml             => "YAML",
@@ -298,6 +330,17 @@ impl Lang {
 impl fmt::Display for Lang {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         f.pad(self.to_s())
+    }
+}
+
+/// Languages that share a file extension. The first one is what we count the
+/// files as unless the user has said otherwise for the project (see mapping.rs).
+pub fn ambiguous_langs(ext: &str) -> Option<&'static [Lang]> {
+    match ext {
+        "pl" => Some(&[Perl, Prolog]),
+        "fs" => Some(&[FSharp, Glsl]),
+        "v" => Some(&[Coq, Verilog]),
+        _ => None,
     }
 }
 
@@ -361,12 +404,12 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "erl" | "hrl" => Erlang,
         "feature" => Gherkin,
         "fs" | "fsx" => FSharp,
-        "vert" | "tesc" | "tese" | "geom" | "frag" | "comp" => Glsl,
+        "vert" | "tesc" | "tese" | "geom" | "frag" | "comp" | "vs" => Glsl,
         "go" => Go,
         "groovy" => Groovy,
         "h" | "hh" | "hpp" | "hxx" => CCppHeader,
         "hbs" | "handlebars" => Handlebars,
-        "hs" => Haskell,
+        "hs" | "chs" => Haskell,
         "html" => Html,
         "idr" | "lidr" => Idris,
         "ini" => INI,
@@ -418,7 +461,7 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "proto" => Protobuf,
         "purs" => PureScript,
         "arr" => Pyret,
-        "py" => Python,
+        "py" | "pyw" => Python,
         "r" => R,
         "rake" | "rb" => Ruby,
         "re" | "rei" => Reason,
@@ -452,6 +495,21 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
         "zig" => Zig,
         "zsh" => Zsh,
         "hx" => Haxe,
+        "pyx" | "pxd" | "pxi" => Cython,
+        "gd" => GDScript,
+        "nu" => Nushell,
+        "liquid" => Liquid,
+        "jsp" | "jspf" | "jspx" => Jsp,
+        "adoc" | "asciidoc" => AsciiDoc,
+        "twig" => Twig,
+        "slim" => Slim,
+        "pug" | "jade" => Pug,
+        "hlsl" | "hlsli" | "fxh" | "cg" | "cginc" | "shader" => Hlsl,
+        "vhd" | "vhdl" => Vhdl,
+        "sv" | "svh" => SystemVerilog,
+        "wy" => Wenyan,
+        "mojo" | "🔥" => Mojo,
+        "vh" => Verilog,
         // Probably dumb to just default to C.
         _ => Unrecognized,
     }
@@ -495,7 +553,7 @@ pub fn counter_config_for_lang<'a>(lang: Lang) -> (SmallVec<[&'a str; 3]>, Small
         Perl   => (smallvec!["#"], smallvec![("=pod", "=cut")]),
         Puppet => (smallvec!["#"], smallvec![]),
         Pyret  => (smallvec!["#"], smallvec![("#|", "|#")]),
-        Python => (smallvec!["#"], smallvec![("'''", "'''")]),
+        Python | Cython | Mojo => (smallvec!["#"], smallvec![("'''", "'''"), ("\"\"\"", "\"\"\"")]),
         Ruby   => (smallvec!["#"], smallvec![("=begin", "=end")]),
         Sql    => (smallvec!["--"], smallvec![("/*", "*/")]),
 
@@ -548,6 +606,19 @@ pub fn counter_config_for_lang<'a>(lang: Lang) -> (SmallVec<[&'a str; 3]>, Small
         | Kotlin | Less | LinkerScript | ObjectiveC | ObjectiveCpp | OpenCl | Qcl | Sass | Scala | Swift
         | TypeScript | Tsx | UnrealScript | Stylus | Qml | Haxe | Groovy | Reason | Solidity | Ron => c_style,
 
+        GDScript => sh_style,
+        Nushell => sh_style,
+        Liquid => (smallvec![], smallvec![("{% comment %}", "{% endcomment %}"), ("<!--", "-->")]),
+        Jsp => (smallvec![], smallvec![("<%--", "--%>"), ("<!--", "-->")]),
+        AsciiDoc => (smallvec!["//"], smallvec![("////", "////")]),
+        Twig => (smallvec![], smallvec![("{#", "#}"), ("<!--", "-->")]),
+        Slim => (smallvec!["/"], smallvec![]),
+        Pug => (smallvec!["//"], smallvec![]),
+        Hlsl => c_style,
+        Vhdl => (smallvec!["--"], smallvec![]),
+        SystemVerilog => c_style,
+        Wenyan => no_comments,
+        Verilog => c_style,
 
         Unrecognized => unreachable!(),
     }
@@ -595,7 +666,10 @@ impl<'a> Iterator for ByteLinesState<'a> {
 // TODO(cgag): do we have to worry about the case of single line comments being nested in multis?
 // I dn't think so but i should think about it.
 pub fn count(filepath: &str) -> Count {
-    let lang = lang_from_ext(filepath);
+    count_lang(filepath, lang_from_ext(filepath))
+}
+
+pub fn count_lang(filepath: &str, lang: Lang) -> Count {
     let (singles, multis) = counter_config_for_lang(lang);
 
     let mfile = File::open(filepath);
@@ -665,6 +739,16 @@ pub fn count(filepath: &str) -> Count {
         let contains_utf8 = (0..line_len).any(|i| !line.is_char_boundary(i));
 
         'outer: while pos < line_len {
+            // Check for the end of the current comment before looking for starts, so
+            // comments whose start and end are the same (like ''' in Python) can close.
+            if let Some((_, end)) = multi_stack.last() {
+                if line.as_bytes()[pos..].starts_with(end.as_bytes()) {
+                    pos += end.len();
+                    let _ = multi_stack.pop();
+                    continue 'outer;
+                }
+            }
+
             for multi in multis.iter() {
                 let (start, end) = multi;
                 let start_len = start.len();
@@ -686,16 +770,10 @@ pub fn count(filepath: &str) -> Count {
                 if pos + start_len <= line_len && &line[pos..pos + start_len] == *start {
                     pos += start_len;
                     multi_stack.push(*multi);
-                    continue;
+                    continue 'outer;
                 }
 
-                if !multi_stack.is_empty() {
-                    let (_, mut end) = multi_stack.last().expect("stack last");
-                    if pos+end.len() <= line_len && &line[pos..pos+end.len()] == end {
-                        let _ = multi_stack.pop();
-                        pos += end.len();
-                    }
-                } else if multi_stack.is_empty() && pos < line_len && !&line[pos..pos + 1].chars().next().expect("whitespace check").is_whitespace() {
+                if multi_stack.is_empty() && pos < line_len && !&line[pos..pos + 1].chars().next().expect("whitespace check").is_whitespace() {
                     found_code += 1;
                 }
             }

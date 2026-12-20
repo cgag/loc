@@ -21,9 +21,10 @@ use regex::Regex;
 use edit_distance::edit_distance as distance;
 
 use loc::*;
+use loc::mapping::{Mapping, Resolution, fallback_root};
 
 enum Work {
-    File(String),
+    File(String, Option<Lang>),
     Quit,
 }
 
@@ -47,10 +48,10 @@ impl Worker {
                 // What causes these?
                 Stolen::Empty | Stolen::Abort => continue,
                 Stolen::Data(Work::Quit) => break,
-                Stolen::Data(Work::File(path)) => {
-                    let lang = lang_from_ext(&path);
+                Stolen::Data(Work::File(path, lang)) => {
+                    let lang = lang.unwrap_or_else(|| lang_from_ext(&path));
                     if lang != Lang::Unrecognized {
-                        let count = count(&path);
+                        let count = count_lang(&path, lang);
                         v.push(FileCount {
                             lang,
                             path,
@@ -217,7 +218,13 @@ fn main() {
         workers.push(thread::spawn(|| worker.run()));
     }
 
+    let mut mapping = Mapping::load();
+    // Files whose language we have to ask the user about. We ask after the workers are
+    // done, since they spin while waiting for work.
+    let mut to_ask = vec![];
+
     for target in targets {
+        let fallback = fallback_root(target);
         // TODO(cgag): use WalkParallel?
         let walker = WalkBuilder::new(target).ignore(use_ignore)
                                              .git_ignore(use_ignore)
@@ -238,7 +245,11 @@ fn main() {
             });
 
         for path in files {
-            workq.push(Work::File(path));
+            match mapping.resolve(&path, &fallback) {
+                Resolution::NotAmbiguous => workq.push(Work::File(path, None)),
+                Resolution::Known(lang) => workq.push(Work::File(path, Some(lang))),
+                Resolution::Ask(project, ext) => to_ask.push((path, project, ext)),
+            }
         }
     }
 
@@ -249,6 +260,12 @@ fn main() {
     let mut filecounts: Vec<FileCount> = Vec::new();
     for worker in workers {
         filecounts.extend(worker.join().unwrap().iter().cloned())
+    }
+
+    for (path, project, ext) in to_ask {
+        let lang = mapping.ask(&project, &ext, &path);
+        let count = count_lang(&path, lang);
+        filecounts.push(FileCount { path, lang, count });
     }
 
     // TODO(cgag): use insecure hashmaps or something
