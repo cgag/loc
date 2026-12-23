@@ -624,6 +624,90 @@ pub fn counter_config_for_lang<'a>(lang: Lang) -> (SmallVec<[&'a str; 3]>, Small
     }
 }
 
+/// A quote that opens a literal, inside which comment markers mean nothing.
+/// Literals are only recognized when they end on the same line.
+#[derive(Clone, Copy)]
+enum Quote {
+    /// A string closed by the same byte, with or without backslash escapes.
+    Str(u8, bool),
+    /// `'` opening a char literal, only when one follows (`'x'`, `'\n'`, `'\u{1F600}'`),
+    /// so Rust lifetimes, Haskell primes and C++ digit separators stay plain code.
+    Char,
+}
+
+fn quotes_for_lang(lang: Lang) -> &'static [Quote] {
+    use Quote::*;
+    const DQ: Quote = Str(b'"', true);
+    const SQ: Quote = Str(b'\'', true);
+    const BT: Quote = Str(b'`', true);
+
+    match lang {
+        AmbientTalk | C | CCppHeader | Cpp | CUDA | CUDAHeader | CSharp | D | DeviceTree | Glsl
+        | Hlsl | Jai | Java | Julia | Kotlin | Lean | LinkerScript | ObjectiveC | ObjectiveCpp
+        | OpenCl | Qcl | Reason | Ron | Rust | Scala | Swift | SystemVerilog | UnrealScript
+        | Verilog | Yacc
+        | Agda | Dhall | Elm | Haskell | Idris | PureScript
+        | Coq | FSharp | OCaml | Sml => &[DQ, Char],
+
+        Go => &[DQ, Char, Str(b'`', false)],
+
+        JavaScript | Jsx | TypeScript | Tsx | Qml | Vue | Svelte => &[DQ, SQ, BT],
+
+        ActionScript | CoffeeScript | ColdFusionScript | Css | Cython | Dart | Groovy | Haxe | Less
+        | Lua | Mojo | Php | PowerShell | Python | Ruby | Sass | Solidity | Stylus => &[DQ, SQ],
+
+        CMake | Nix | Terraform | Wolfram => &[DQ],
+
+        Pascal | Sql => &[Str(b'\'', false), Str(b'"', false)],
+
+        _ => &[],
+    }
+}
+
+/// If a literal opens at `pos`, returns the index just past its end.
+fn skip_literal(line: &[u8], pos: usize, quotes: &[Quote]) -> Option<usize> {
+    let b = line[pos];
+    for quote in quotes {
+        match *quote {
+            Quote::Str(q, escapes) if q == b => {
+                let mut i = pos + 1;
+                while i < line.len() {
+                    let c = line[i];
+                    if c == q {
+                        return Some(i + 1);
+                    }
+                    i += if escapes && c == b'\\' { 2 } else { 1 };
+                }
+                return None;
+            }
+            Quote::Char if b == b'\'' => {
+                let next = *line.get(pos + 1)?;
+                if next == b'\\' {
+                    // pos + 2 is the escaped char, which may itself be a quote
+                    let limit = min(pos + 12, line.len());
+                    return line.get(pos + 3..limit)?
+                        .iter()
+                        .position(|&c| c == b'\'')
+                        .map(|i| pos + 3 + i + 1);
+                }
+                if next == b'\'' {
+                    return None;
+                }
+                let char_len = match next {
+                    0x00..=0x7F => 1,
+                    0xC0..=0xDF => 2,
+                    0xE0..=0xEF => 3,
+                    _ => 4,
+                };
+                let close = pos + 1 + char_len;
+                return if line.get(close) == Some(&b'\'') { Some(close + 1) } else { None };
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 struct ByteLinesState<'a> {
     buf: &'a [u8],
     pos: usize,
@@ -671,6 +755,7 @@ pub fn count(filepath: &str) -> Count {
 
 pub fn count_lang(filepath: &str, lang: Lang) -> Count {
     let (singles, multis) = counter_config_for_lang(lang);
+    let quotes = quotes_for_lang(lang);
 
     let mfile = File::open(filepath);
     let mut file = match mfile {
@@ -746,6 +831,21 @@ pub fn count_lang(filepath: &str, lang: Lang) -> Count {
                     pos += end.len();
                     let _ = multi_stack.pop();
                     continue 'outer;
+                }
+            }
+
+            // Skip string and char literals so a "/*" in one doesn't open a comment.
+            // Starts are checked first, so Python's ''' still opens a docstring.
+            if multi_stack.is_empty() && quotes.len() > 0 {
+                let rest = &line.as_bytes()[pos..];
+                if matches!(rest[0], b'"' | b'\'' | b'`')
+                    && !multis.iter().any(|(start, _)| rest.starts_with(start.as_bytes()))
+                {
+                    if let Some(end) = skip_literal(line.as_bytes(), pos, quotes) {
+                        pos = end;
+                        found_code = multis.len();
+                        continue 'outer;
+                    }
                 }
             }
 

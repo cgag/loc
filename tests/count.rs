@@ -255,3 +255,63 @@ test_count![PYTHON_DOUBLE_DOCSTRING,
             python_double_docstring_comment,
             python_double_docstring_blank,
             python_double_docstring_lines];
+
+const STRINGS_C: &'static str = "tests/data/strings.c";
+const STRINGS_C_EXPECTED: Count = Count {
+    code: 9,
+    blank: 1,
+    comment: 3,
+    lines: 9+1+3,
+};
+test_count![STRINGS_C,
+            STRINGS_C_EXPECTED,
+            strings_c_count,
+            strings_c_code,
+            strings_c_comment,
+            strings_c_blank,
+            strings_c_lines];
+
+const STRINGS_RS: &'static str = "tests/data/strings.rs";
+const STRINGS_RS_EXPECTED: Count = Count {
+    code: 6,
+    blank: 0,
+    comment: 1,
+    lines: 6+0+1,
+};
+test_count![STRINGS_RS,
+            STRINGS_RS_EXPECTED,
+            strings_rs_count,
+            strings_rs_code,
+            strings_rs_comment,
+            strings_rs_blank,
+            strings_rs_lines];
+
+const STRINGS_JS: &'static str = "tests/data/strings.js";
+const STRINGS_JS_EXPECTED: Count = Count {
+    code: 4,
+    blank: 0,
+    comment: 2,
+    lines: 4+0+2,
+};
+test_count![STRINGS_JS,
+            STRINGS_JS_EXPECTED,
+            strings_js_count,
+            strings_js_code,
+            strings_js_comment,
+            strings_js_blank,
+            strings_js_lines];
+
+const STRINGS_PY: &'static str = "tests/data/strings.py";
+const STRINGS_PY_EXPECTED: Count = Count {
+    code: 3,
+    blank: 0,
+    comment: 3,
+    lines: 3+0+3,
+};
+test_count![STRINGS_PY,
+            STRINGS_PY_EXPECTED,
+            strings_py_count,
+            strings_py_code,
+            strings_py_comment,
+            strings_py_blank,
+            strings_py_lines];
