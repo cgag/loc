@@ -808,6 +808,7 @@ pub fn count_lang(filepath: &str, lang: Lang) -> Count {
     // somewhere says fs::read will do this ofr you.
     let mut bytes = vec![];
     file.read_to_end(&mut bytes).expect("nani?!");
+    let bytes = without_bom(bytes);
 
     let mut c = Count::default();
     let mut multi_stack: Vec<(&str, &str)> = vec![];
@@ -975,6 +976,35 @@ pub fn count_lang(filepath: &str, lang: Lang) -> Count {
     }
 
     c
+}
+
+/// A file's contents without its byte order mark, if it has one, and as UTF-8 if
+/// the mark says UTF-16. Otherwise a mark at the start of the first line would hide
+/// a comment there, and UTF-16's zero bytes would hide every comment and blank line.
+fn without_bom(mut bytes: Vec<u8>) -> Vec<u8> {
+    let big_endian = match bytes.get(..3) {
+        Some(&[0xEF, 0xBB, 0xBF]) => {
+            bytes.drain(..3);
+            return bytes;
+        }
+        _ => match bytes.get(..2) {
+            Some(&[0xFF, 0xFE]) => false,
+            Some(&[0xFE, 0xFF]) => true,
+            _ => return bytes,
+        },
+    };
+    let pairs = bytes[2..].chunks_exact(2);
+    let odd_byte = !pairs.remainder().is_empty();
+    let mut units: Vec<u16> = pairs
+        .map(|pair| {
+            let pair = [pair[0], pair[1]];
+            if big_endian { u16::from_be_bytes(pair) } else { u16::from_le_bytes(pair) }
+        })
+        .collect();
+    if odd_byte {
+        units.push(0xFFFD);
+    }
+    String::from_utf16_lossy(&units).into_bytes()
 }
 
 fn check_shebang(path: &Path) -> Option<String> {

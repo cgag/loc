@@ -515,3 +515,42 @@ test_count![LATIN1_SCRIPT,
 fn latin1_script_lang() {
     assert_eq!(Lang::Python, lang_from_ext(LATIN1_SCRIPT));
 }
+
+const UTF16LE_XML: &'static str = "tests/data/utf16le.xml";
+const UTF16_XML_EXPECTED: Count = Count {
+    code: 4,
+    blank: 1,
+    comment: 4,
+    lines: 4+1+4,
+};
+test_count![UTF16LE_XML,
+            UTF16_XML_EXPECTED,
+            utf16le_xml_count,
+            utf16le_xml_code,
+            utf16le_xml_comment,
+            utf16le_xml_blank,
+            utf16le_xml_lines];
+
+const UTF16BE_XML: &'static str = "tests/data/utf16be.xml";
+test_count![UTF16BE_XML,
+            UTF16_XML_EXPECTED,
+            utf16be_xml_count,
+            utf16be_xml_code,
+            utf16be_xml_comment,
+            utf16be_xml_blank,
+            utf16be_xml_lines];
+
+const UTF8_BOM_C: &'static str = "tests/data/utf8_bom.c";
+const UTF8_BOM_C_EXPECTED: Count = Count {
+    code: 2,
+    blank: 1,
+    comment: 2,
+    lines: 2+1+2,
+};
+test_count![UTF8_BOM_C,
+            UTF8_BOM_C_EXPECTED,
+            utf8_bom_c_count,
+            utf8_bom_c_code,
+            utf8_bom_c_comment,
+            utf8_bom_c_blank,
+            utf8_bom_c_lines];
