@@ -1,13 +1,17 @@
 use std::process::Command;
 
-fn loc_files(dir: &str, target: &str) -> Vec<String> {
+fn loc(dir: &str, args: &[&str]) -> String {
     let output = Command::new(env!("CARGO_BIN_EXE_loc"))
-        .args(&["--files", target])
+        .args(args)
         .current_dir(dir)
         .output()
         .expect("failed to run loc");
     assert!(output.status.success());
-    String::from_utf8(output.stdout).unwrap().lines().map(String::from).collect()
+    String::from_utf8(output.stdout).unwrap()
+}
+
+fn loc_files(dir: &str, target: &str) -> Vec<String> {
+    loc(dir, &["--files", target]).lines().map(String::from).collect()
 }
 
 fn row<'a>(lines: &'a [String], start: &str) -> &'a str {
@@ -35,4 +39,60 @@ fn files_keeps_80_columns_for_short_paths() {
 fn files_drops_leading_dot_slash() {
     let lines = loc_files("tests", "./data/nested.py");
     row(&lines, "|data/nested.py ");
+}
+
+#[test]
+fn json_summary() {
+    assert_eq!(loc("tests/data", &["--json", "nested.py", "nested.c"]), r#"{
+  "languages": [
+    {"language": "C", "files": 1, "lines": 6, "blank": 0, "comment": 4, "code": 2},
+    {"language": "Python", "files": 1, "lines": 4, "blank": 0, "comment": 3, "code": 1}
+  ],
+  "total": {"files": 2, "lines": 10, "blank": 0, "comment": 7, "code": 3}
+}
+"#);
+}
+
+#[test]
+fn json_files() {
+    assert_eq!(loc("tests", &["--json", "--files", "./data/nested.py"]), r#"{
+  "languages": [
+    {"language": "Python", "files": 1, "lines": 4, "blank": 0, "comment": 3, "code": 1}
+  ],
+  "files": [
+    {"path": "data/nested.py", "language": "Python", "lines": 4, "blank": 0, "comment": 3, "code": 1}
+  ],
+  "total": {"files": 1, "lines": 4, "blank": 0, "comment": 3, "code": 1}
+}
+"#);
+}
+
+#[test]
+fn csv_summary_follows_sort() {
+    // By code, Python would come first.
+    assert_eq!(loc("tests/data", &["--csv", "--sort", "blank", "triple_strings.py", "latin1.c"]),
+               "language,files,lines,blank,comment,code\n\
+                C,1,8,1,4,3\n\
+                Python,1,14,0,4,10\n");
+}
+
+#[test]
+fn csv_files() {
+    assert_eq!(loc("tests/data", &["--csv", "--files", "nested.py", "nested.c"]),
+               "path,language,lines,blank,comment,code\n\
+                nested.c,C,6,0,4,2\n\
+                nested.py,Python,4,0,3,1\n");
+}
+
+#[cfg(unix)]
+#[test]
+fn json_and_csv_escape_paths() {
+    let dir = concat!(env!("CARGO_TARGET_TMPDIR"), "/escape_paths");
+    std::fs::create_dir_all(dir).unwrap();
+    std::fs::write(format!("{}/a \"b\", c\\d.py", dir), "x = 1\n").unwrap();
+
+    let json = loc(dir, &["--json", "--files"]);
+    assert!(json.contains(r#"{"path": "a \"b\", c\\d.py", "language": "Python""#), "{}", json);
+    let csv = loc(dir, &["--csv", "--files"]);
+    assert!(csv.contains("\n\"a \"\"b\"\", c\\d.py\",Python,1,0,0,1\n"), "{}", csv);
 }

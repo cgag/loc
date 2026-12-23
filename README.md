@@ -95,6 +95,27 @@ $ loc --files --sort Comment ci
 
 ```
 
+For scripts and other tools, `--json` and `--csv` print the same counts in a machine-readable
+format. Both work with `--files` and `--sort`:
+
+```sh
+$ loc --json src
+{
+  "languages": [
+    {"language": "Rust", "files": 3, "lines": 1835, "blank": 145, "comment": 106, "code": 1584}
+  ],
+  "total": {"files": 3, "lines": 1835, "blank": 145, "comment": 106, "code": 1584}
+}
+```
+
+```sh
+$ loc --csv --files src
+path,language,lines,blank,comment,code
+src/lib.rs,Rust,1035,79,61,895
+src/main.rs,Rust,571,49,28,494
+src/mapping.rs,Rust,229,17,17,195
+```
+
 `loc` can also be called with regexes to match and/or exclude files.
 
 ``` shell

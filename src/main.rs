@@ -13,6 +13,8 @@ use ignore::WalkBuilder;
 
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+use std::cmp::Ordering;
+use std::io::{self, Write};
 use std::thread;
 use std::str::FromStr;
 
@@ -128,6 +130,17 @@ fn main() {
              .long("files")
              .takes_value(false)
              .help("Show stats for individual files"))
+        .arg(Arg::with_name("json")
+             .required(false)
+             .long("json")
+             .takes_value(false)
+             .conflicts_with("csv")
+             .help("Print results as JSON"))
+        .arg(Arg::with_name("csv")
+             .required(false)
+             .long("csv")
+             .takes_value(false)
+             .help("Print results as CSV"))
         .arg(Arg::with_name("sort")
             .required(false)
             .long("sort")
@@ -279,6 +292,19 @@ fn main() {
         };
     }
 
+    if matches.is_present("json") || matches.is_present("csv") {
+        let langs = sorted_langs(by_lang, &sort);
+        let stdout = io::stdout();
+        let mut out = io::BufWriter::new(stdout.lock());
+        // An error here is a closed pipe, as in `loc --csv | head`: nothing to report.
+        let _ = if matches.is_present("json") {
+            write_json(&mut out, &langs, by_file)
+        } else {
+            write_csv(&mut out, &langs, by_file)
+        }.and_then(|_| out.flush());
+        return;
+    }
+
     let linesep = str_repeat("-", 80);
 
     if by_file {
@@ -370,6 +396,118 @@ fn main() {
         print_totals_by_lang(&linesep, &totals_by_lang);
     }
 
+}
+
+/// Languages with their totals and files, sorted by `sort` with ties broken by name
+/// or path, so --json and --csv print the same thing from run to run.
+fn sorted_langs(by_lang: HashMap<Lang, Vec<FileCount>>, sort: &Sort)
+                -> Vec<(Lang, LangTotal, Vec<FileCount>)> {
+    let key = |c: &Count| match *sort {
+        Sort::Code    => c.code,
+        Sort::Comment => c.comment,
+        Sort::Blank   => c.blank,
+        Sort::Lines   => c.lines,
+        Sort::Language | Sort::Files => 0,
+    };
+    let mut langs: Vec<_> = by_lang.into_iter().map(|(lang, mut files)| {
+        let mut count = Count::default();
+        for fc in &files {
+            count.merge(&fc.count);
+        }
+        files.sort_by(|a, b| key(&b.count).cmp(&key(&a.count)).then_with(|| a.path.cmp(&b.path)));
+        (lang, LangTotal { files: files.len() as u32, count }, files)
+    }).collect();
+    langs.sort_by(|&(l1, ref t1, _), &(l2, ref t2, _)| {
+        let order = match *sort {
+            Sort::Language => Ordering::Equal,
+            Sort::Files    => t2.files.cmp(&t1.files),
+            _              => key(&t2.count).cmp(&key(&t1.count)),
+        };
+        order.then_with(|| l1.to_s().cmp(l2.to_s()))
+    });
+    langs
+}
+
+fn write_json(out: &mut impl Write, langs: &[(Lang, LangTotal, Vec<FileCount>)], by_file: bool)
+              -> io::Result<()> {
+    fn counts(c: &Count) -> String {
+        format!("\"lines\": {}, \"blank\": {}, \"comment\": {}, \"code\": {}",
+                c.lines, c.blank, c.comment, c.code)
+    }
+    fn comma(i: usize, len: usize) -> &'static str {
+        if i + 1 < len { "," } else { "" }
+    }
+
+    let mut total = LangTotal { files: 0, count: Count::default() };
+    writeln!(out, "{{")?;
+    writeln!(out, "  \"languages\": [")?;
+    for (i, &(lang, ref lang_total, _)) in langs.iter().enumerate() {
+        total.files += lang_total.files;
+        total.count.merge(&lang_total.count);
+        writeln!(out, "    {{\"language\": {}, \"files\": {}, {}}}{}",
+                 json_string(lang.to_s()), lang_total.files, counts(&lang_total.count),
+                 comma(i, langs.len()))?;
+    }
+    writeln!(out, "  ],")?;
+    if by_file {
+        let files: Vec<(Lang, &FileCount)> = langs.iter()
+            .flat_map(|&(lang, _, ref files)| files.iter().map(move |fc| (lang, fc)))
+            .collect();
+        writeln!(out, "  \"files\": [")?;
+        for (i, &(lang, fc)) in files.iter().enumerate() {
+            writeln!(out, "    {{\"path\": {}, \"language\": {}, {}}}{}",
+                     json_string(display_path(&fc.path)), json_string(lang.to_s()),
+                     counts(&fc.count), comma(i, files.len()))?;
+        }
+        writeln!(out, "  ],")?;
+    }
+    writeln!(out, "  \"total\": {{\"files\": {}, {}}}", total.files, counts(&total.count))?;
+    writeln!(out, "}}")
+}
+
+fn write_csv(out: &mut impl Write, langs: &[(Lang, LangTotal, Vec<FileCount>)], by_file: bool)
+             -> io::Result<()> {
+    if by_file {
+        writeln!(out, "path,language,lines,blank,comment,code")?;
+        for &(lang, _, ref files) in langs {
+            for fc in files {
+                let c = &fc.count;
+                writeln!(out, "{},{},{},{},{},{}", csv_field(display_path(&fc.path)),
+                         csv_field(lang.to_s()), c.lines, c.blank, c.comment, c.code)?;
+            }
+        }
+    } else {
+        writeln!(out, "language,files,lines,blank,comment,code")?;
+        for &(lang, ref total, _) in langs {
+            let c = &total.count;
+            writeln!(out, "{},{},{},{},{},{}", csv_field(lang.to_s()), total.files,
+                     c.lines, c.blank, c.comment, c.code)?;
+        }
+    }
+    Ok(())
+}
+
+fn json_string(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"'  => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn csv_field(s: &str) -> String {
+    if s.contains(|c| c == ',' || c == '"' || c == '\n' || c == '\r') {
+        format!("\"{}\"", s.replace('"', "\"\""))
+    } else {
+        s.to_string()
+    }
 }
 
 /// The narrowest path column in --files output, which lines up its numbers
