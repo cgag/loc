@@ -35,10 +35,6 @@ pub struct LangTotal {
     pub count: Count,
 }
 
-// Do any languages actually use utf8 chars as comment chars?
-// We can probably do something with the encoding crate where we decode
-// as ascii, and then use unsafe_from_utf8. If decoding fails,
-// we catch it and just use the safe from_utf8 as we're doing now.
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Copy, Clone)]
 pub enum Lang {
     ActionScript,
@@ -819,14 +815,12 @@ pub fn count_lang(filepath: &str, lang: Lang) -> Count {
     let mut open_string: Option<&str> = None;
 
     'line: for byte_line in ByteLines(&bytes).lines() {
-        let line = match std::str::from_utf8(byte_line) {
-            Ok(s) => s,
-            // TODO(cgag): should we report when this happens?
-            Err(_) => return Count::default(),
-        };
+        // Files in other ASCII-compatible encodings, like Latin-1 or GB18030, still count:
+        // their invalid bytes become U+FFFD, and comment markers are ASCII.
+        let decoded = String::from_utf8_lossy(byte_line);
         c.lines += 1;
 
-        let line = line.trim_start();
+        let line = decoded.trim_start();
         // should blanks within a comment count as blank or comment? This counts them as blank.
         if line.is_empty() {
             c.blank += 1;
@@ -995,11 +989,7 @@ fn check_shebang(path: &Path) -> Option<String> {
     let mut bytes = vec![];
     // TODO(cgag): don't need to read full file, just first line
     file.read_to_end(&mut bytes).expect("nani?!");
-    let s = match std::str::from_utf8(&bytes) {
-        Ok(x) => x,
-        // TODO(cgag): warning
-        Err(_) => return None,
-    };
+    let s = String::from_utf8_lossy(&bytes);
 
     let first_line = s.lines().next();
     if first_line.is_none() {

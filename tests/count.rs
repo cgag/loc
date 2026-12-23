@@ -465,3 +465,53 @@ test_count![NESTED_VUE,
             nested_vue_comment,
             nested_vue_blank,
             nested_vue_lines];
+
+const LATIN1_C: &'static str = "tests/data/latin1.c";
+const LATIN1_C_EXPECTED: Count = Count {
+    code: 3,
+    blank: 1,
+    comment: 4,
+    lines: 3+1+4,
+};
+test_count![LATIN1_C,
+            LATIN1_C_EXPECTED,
+            latin1_c_count,
+            latin1_c_code,
+            latin1_c_comment,
+            latin1_c_blank,
+            latin1_c_lines];
+
+const GB18030_LUA: &'static str = "tests/data/gb18030.lua";
+const GB18030_LUA_EXPECTED: Count = Count {
+    code: 2,
+    blank: 0,
+    comment: 4,
+    lines: 2+0+4,
+};
+test_count![GB18030_LUA,
+            GB18030_LUA_EXPECTED,
+            gb18030_lua_count,
+            gb18030_lua_code,
+            gb18030_lua_comment,
+            gb18030_lua_blank,
+            gb18030_lua_lines];
+
+const LATIN1_SCRIPT: &'static str = "tests/data/latin1_script";
+const LATIN1_SCRIPT_EXPECTED: Count = Count {
+    code: 1,
+    blank: 0,
+    comment: 2,
+    lines: 1+0+2,
+};
+test_count![LATIN1_SCRIPT,
+            LATIN1_SCRIPT_EXPECTED,
+            latin1_script_count,
+            latin1_script_code,
+            latin1_script_comment,
+            latin1_script_blank,
+            latin1_script_lines];
+
+#[test]
+fn latin1_script_lang() {
+    assert_eq!(Lang::Python, lang_from_ext(LATIN1_SCRIPT));
+}
