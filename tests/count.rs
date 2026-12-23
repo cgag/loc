@@ -375,3 +375,18 @@ test_count![TRAILING_HS,
             trailing_hs_comment,
             trailing_hs_blank,
             trailing_hs_lines];
+
+const ESCAPED_DOCSTRING: &'static str = "tests/data/escaped_docstring.py";
+const ESCAPED_DOCSTRING_EXPECTED: Count = Count {
+    code: 5,
+    blank: 0,
+    comment: 3,
+    lines: 5+0+3,
+};
+test_count![ESCAPED_DOCSTRING,
+            ESCAPED_DOCSTRING_EXPECTED,
+            escaped_docstring_count,
+            escaped_docstring_code,
+            escaped_docstring_comment,
+            escaped_docstring_blank,
+            escaped_docstring_lines];

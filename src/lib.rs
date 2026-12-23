@@ -785,6 +785,8 @@ pub fn count_lang(filepath: &str, lang: Lang) -> Count {
     let (singles, multis) = counter_config_for_lang(lang);
     let quotes = quotes_for_lang(lang);
     let trailing_comments = trailing_comments_for_lang(lang);
+    // Python's ''' and """ "comments" are strings, where \""" doesn't close them.
+    let escapes_in_multis = matches!(lang, Python | Cython | Mojo);
 
     let mfile = File::open(filepath);
     let mut file = match mfile {
@@ -856,6 +858,10 @@ pub fn count_lang(filepath: &str, lang: Lang) -> Count {
             // Check for the end of the current comment before looking for starts, so
             // comments whose start and end are the same (like ''' in Python) can close.
             if let Some((_, end)) = multi_stack.last() {
+                if escapes_in_multis && line.as_bytes()[pos] == b'\\' {
+                    pos += 2;
+                    continue 'outer;
+                }
                 if line.as_bytes()[pos..].starts_with(end.as_bytes()) {
                     pos += end.len();
                     let _ = multi_stack.pop();
