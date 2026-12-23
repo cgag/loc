@@ -13,7 +13,7 @@ use ignore::WalkBuilder;
 
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
-use std::cmp::Ordering;
+use std::cmp::{max, Ordering};
 use std::io::{self, Write};
 use std::thread;
 use std::str::FromStr;
@@ -292,8 +292,8 @@ fn main() {
         };
     }
 
+    let langs = sorted_langs(by_lang, &sort);
     if matches.is_present("json") || matches.is_present("csv") {
-        let langs = sorted_langs(by_lang, &sort);
         let stdout = io::stdout();
         let mut out = io::BufWriter::new(stdout.lock());
         // An error here is a closed pipe, as in `loc --csv | head`: nothing to report.
@@ -305,97 +305,7 @@ fn main() {
         return;
     }
 
-    let linesep = str_repeat("-", 80);
-
-    if by_file {
-        // Paths are never truncated: the table widens to fit the longest one.
-        let path_width = by_lang.values()
-            .flatten()
-            .map(|fc| display_path(&fc.path).chars().count())
-            .max()
-            .unwrap_or(0)
-            .max(PATH_WIDTH);
-        let extra = path_width - PATH_WIDTH;
-        let lang_width = 17 + extra;
-        let linesep = str_repeat("-", 80 + extra);
-
-        // print breakdown for each individual file
-        println!("{}", linesep);
-        println!(" {0: <lang_width$} {1: >8} {2: >12} {3: >12} {4: >12} {5: >12}",
-                 "Language",
-                 "Files",
-                 "Lines",
-                 "Blank",
-                 "Comment",
-                 "Code");
-        println!("{}", linesep);
-
-        // TODO(cgag): do the summing first, so we can do additional sorting
-        // by totals.
-        for (lang, mut filecounts) in by_lang {
-            let mut total = Count::default();
-            for fc in &filecounts {
-                total.merge(&fc.count);
-            }
-
-            println!("{}", linesep);
-            println!(" {0: <lang_width$} {1: >8} {2: >12} {3: >12} {4: >12} {5: >12}",
-                     lang,
-                     filecounts.len(),
-                     total.lines,
-                     total.blank,
-                     total.comment,
-                     total.code);
-
-            match sort {
-                Sort::Code    => filecounts.sort_by(|fc1, fc2| fc2.count.code.cmp(&fc1.count.code)),
-                Sort::Comment => filecounts.sort_by(|fc1, fc2| fc2.count.comment.cmp(&fc1.count.comment)),
-                Sort::Blank   => filecounts.sort_by(|fc1, fc2| fc2.count.blank.cmp(&fc1.count.blank)),
-                Sort::Lines   => filecounts.sort_by(|fc1, fc2| fc2.count.lines.cmp(&fc1.count.lines)),
-                // No sorting by language or files here when using --files. This should
-                // have been checked above.
-                Sort::Language | Sort::Files => panic!("Sorting by language or files \
-                                                        when using the --sort flag"),
-            }
-
-            println!("{}", linesep);
-            for fc in filecounts {
-                println!("|{0: <path_width$} {1: >12} {2: >12} {3: >12} {4: >12}",
-                         display_path(&fc.path),
-                         fc.count.lines,
-                         fc.count.blank,
-                         fc.count.comment,
-                         fc.count.code);
-            }
-        }
-    } else {
-        // print summary by language
-        let mut lang_totals: HashMap<&Lang, LangTotal> = HashMap::new();
-        for (lang, filecounts) in &by_lang {
-            let mut lang_total = Count::default();
-            for fc in filecounts {
-                lang_total.merge(&fc.count);
-            }
-            lang_totals.insert(lang,
-                               LangTotal {
-                                   files: filecounts.len() as u32,
-                                   count: lang_total,
-                               });
-        }
-
-        let mut totals_by_lang = lang_totals.iter().collect::<Vec<(&&Lang, &LangTotal)>>();
-        match sort {
-            Sort::Language => totals_by_lang.sort_by(|&(l1, _), &(l2, _)| l1.to_s().cmp(l2.to_s())),
-            Sort::Files    => totals_by_lang.sort_by(|&(_, c1), &(_, c2)| c2.files.cmp(&c1.files)),
-            Sort::Code     => totals_by_lang.sort_by(|&(_, c1), &(_, c2)| c2.count.code.cmp(&c1.count.code)),
-            Sort::Comment  => totals_by_lang.sort_by(|&(_, c1), &(_, c2)| c2.count.comment.cmp(&c1.count.comment)),
-            Sort::Blank    => totals_by_lang.sort_by(|&(_, c1), &(_, c2)| c2.count.blank.cmp(&c1.count.blank)),
-            Sort::Lines    => totals_by_lang.sort_by(|&(_, c1), &(_, c2)| c2.count.lines.cmp(&c1.count.lines)),
-        }
-
-        print_totals_by_lang(&linesep, &totals_by_lang);
-    }
-
+    print_table(&langs, by_file, &sort);
 }
 
 /// Languages with their totals and files, sorted by `sort` with ties broken by name
@@ -510,10 +420,6 @@ fn csv_field(s: &str) -> String {
     }
 }
 
-/// The narrowest path column in --files output, which lines up its numbers
-/// with the language rows in an 80 column table.
-const PATH_WIDTH: usize = 26;
-
 /// A path as --files shows it: without a leading ./ or .\, so all paths look alike.
 fn display_path(path: &str) -> &str {
     path.strip_prefix("./")
@@ -521,51 +427,87 @@ fn display_path(path: &str) -> &str {
         .unwrap_or(path)
 }
 
-// TODO(cgag): i think this is in the stdlib
-fn str_repeat(s: &str, n: usize) -> String {
-    std::iter::repeat(s).take(n).collect::<Vec<_>>().join("")
+// Column widths in the table. Rows are 79 characters, under an 80 character line.
+const LANG_WIDTH: usize = 17;
+const FILES_WIDTH: usize = 5;
+const COUNT_WIDTH: usize = 10;
+const SHARE_WIDTH: usize = 10;
+const TABLE_WIDTH: usize = 80;
+/// The narrowest path column in --files output. A file row has no files column,
+/// so its path takes the room of both, and its numbers line up with the language rows.
+const PATH_WIDTH: usize = LANG_WIDTH + 1 + FILES_WIDTH;
+
+/// The column the share column is a percentage of: the one sorted by, or code
+/// when sorting by language. Takes a row's file count and counts.
+fn share_of(sort: &Sort) -> (&'static str, fn(u32, &Count) -> u32) {
+    match *sort {
+        Sort::Code | Sort::Language => ("% Code", |_, c| c.code),
+        Sort::Comment => ("% Comment", |_, c| c.comment),
+        Sort::Blank => ("% Blank", |_, c| c.blank),
+        Sort::Lines => ("% Lines", |_, c| c.lines),
+        Sort::Files => ("% Files", |files, _| files),
+    }
 }
 
-fn print_totals_by_lang(linesep: &str, totals_by_lang: &[(&&Lang, &LangTotal)]) {
-    println!("{}", linesep);
-    println!(" {0: <17} {1: >8} {2: >12} {3: >12} {4: >12} {5: >12}",
-             "Language",
-             "Files",
-             "Lines",
-             "Blank",
-             "Comment",
-             "Code");
-    println!("{}", linesep);
-
-    for &(lang, total) in totals_by_lang {
-        println!(" {0: <17} {1: >8} {2: >12} {3: >12} {4: >12} {5: >12}",
-                 lang,
-                 total.files,
-                 total.count.lines,
-                 total.count.blank,
-                 total.count.comment,
-                 total.count.code);
+fn percent(part: u32, whole: u32) -> String {
+    if whole == 0 {
+        return "-".to_string();
     }
+    format!("{:.1}%", f64::from(part) * 100.0 / f64::from(whole))
+}
 
-    let mut totals = LangTotal {
-        files: 0,
-        count: Count::default(),
+fn print_table(langs: &[(Lang, LangTotal, Vec<FileCount>)], by_file: bool, sort: &Sort) {
+    let mut total = LangTotal { files: 0, count: Count::default() };
+    for &(_, ref lang_total, _) in langs {
+        total.files += lang_total.files;
+        total.count.merge(&lang_total.count);
+    }
+    let (share_label, share_value) = share_of(sort);
+    let whole = share_value(total.files, &total.count);
+
+    // Paths are never truncated: the table widens to fit the longest one.
+    let path_width = langs.iter()
+        .flat_map(|&(_, _, ref files)| files)
+        .filter(|_| by_file)
+        .map(|fc| display_path(&fc.path).chars().count())
+        .fold(PATH_WIDTH, max);
+    let extra = path_width - PATH_WIDTH;
+    let linesep = "-".repeat(TABLE_WIDTH + extra);
+
+    let cells = |lines: &str, blank: &str, comment: &str, code: &str, share: &str| {
+        format!(" {:>w$} {:>w$} {:>w$} {:>w$} {:>s$}",
+                lines, blank, comment, code, share, w = COUNT_WIDTH, s = SHARE_WIDTH)
     };
-    for &(_, total) in totals_by_lang {
-        totals.files         += total.files;
-        totals.count.code    += total.count.code;
-        totals.count.blank   += total.count.blank;
-        totals.count.comment += total.count.comment;
-        totals.count.lines   += total.count.lines;
-    }
+    let count_cells = |files: u32, c: &Count| {
+        cells(&c.lines.to_string(), &c.blank.to_string(), &c.comment.to_string(),
+              &c.code.to_string(), &percent(share_value(files, c), whole))
+    };
+    let lang_row = |name: &str, files: &str, cells: String| {
+        println!(" {:<l$} {:>f$}{}", name, files, cells, l = LANG_WIDTH + extra, f = FILES_WIDTH);
+    };
 
     println!("{}", linesep);
-    println!(" {0: <17} {1: >8} {2: >12} {3: >12} {4: >12} {5: >12}",
-             "Total",
-             totals.files,
-             totals.count.lines,
-             totals.count.blank,
-             totals.count.comment,
-             totals.count.code);
+    lang_row("Language", "Files", cells("Lines", "Blank", "Comment", "Code", share_label));
     println!("{}", linesep);
+
+    if by_file {
+        for &(lang, ref lang_total, ref files) in langs {
+            println!("{}", linesep);
+            lang_row(lang.to_s(), &lang_total.files.to_string(),
+                     count_cells(lang_total.files, &lang_total.count));
+            println!("{}", linesep);
+            for fc in files {
+                println!("|{:<p$}{}", display_path(&fc.path), count_cells(1, &fc.count),
+                         p = path_width);
+            }
+        }
+    } else {
+        for &(lang, ref lang_total, _) in langs {
+            lang_row(lang.to_s(), &lang_total.files.to_string(),
+                     count_cells(lang_total.files, &lang_total.count));
+        }
+        println!("{}", linesep);
+        lang_row("Total", &total.files.to_string(), count_cells(total.files, &total.count));
+        println!("{}", linesep);
+    }
 }

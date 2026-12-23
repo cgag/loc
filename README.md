@@ -30,23 +30,33 @@ By default, `loc` will count lines of code in a target directory:
 ``` shell
 $ loc
 --------------------------------------------------------------------------------
- Language             Files        Lines        Blank      Comment         Code
+ Language          Files      Lines      Blank    Comment       Code     % Code
 --------------------------------------------------------------------------------
- Lua                      2       387088        24193       193544       169351
- Rust                     4         1172          111           31         1030
- C                        4          700           75          155          470
- Markdown                 2          249           39            0          210
- Bourne Shell             4          228           41           27          160
- Ada                      2           53           12            9           32
- Toml                     1           26            4            2           20
- Gherkin                  1           12            2            2            8
- OCaml                    1           13            4            6            3
- Ruby                     1            4            0            2            2
- Handlebars               1            4            0            2            2
+ Lua                   4     387098      24193     193549     169356      98.1%
+ Rust                  9       2469        210        113       2146       1.2%
+ C                     8        733         77        168        488       0.3%
+ Markdown              2        395         46          0        349       0.2%
+ Terraform             1         89         13         11         65       0.0%
+ Bourne Shell          3         84         18          7         59       0.0%
+ Python                9         62          3         26         33       0.0%
+ Ada                   2         53         12          9         32       0.0%
+ Toml                  1         25          4          0         21       0.0%
+ PowerShell            2         32          8          9         15       0.0%
+ Solidity              1         16          3          3         10       0.0%
+ Gherkin               1         12          2          2          8       0.0%
+ Groovy                1         17          1         10          6       0.0%
+ Haskell               2         18          4          9          5       0.0%
+ Zig                   1          9          2          2          5       0.0%
+ JavaScript            1          6          0          2          4       0.0%
+ Nix                   1          8          2          3          3       0.0%
+ OCaml                 1         13          4          6          3       0.0%
+ Reason                1         13          4          6          3       0.0%
+ Handlebars            1          4          0          2          2       0.0%
+ Ruby                  1          4          0          2          2       0.0%
+ Vue                   1          2          0          1          1       0.0%
 --------------------------------------------------------------------------------
- Total                   23       389549        24481       193780       171288
+ Total                54     391162      24606     193940     172616     100.0%
 --------------------------------------------------------------------------------
-
 ```
 
 You can also pass one or many targets for it to inspect
@@ -54,12 +64,13 @@ You can also pass one or many targets for it to inspect
 ``` shell
 $ loc ci benches
 --------------------------------------------------------------------------------
- Language             Files        Lines        Blank      Comment         Code
+ Language          Files      Lines      Blank    Comment       Code     % Code
 --------------------------------------------------------------------------------
- Bourne Shell             4          228           41           27          160
- Rust                     1           17            4            0           13
+ Bourne Shell          3         84         18          7         59      69.4%
+ PowerShell            1         23          7          3         13      15.3%
+ Rust                  1         17          4          0         13      15.3%
 --------------------------------------------------------------------------------
- Total                    5          245           45           27          173
+ Total                 5        124         29         10         85     100.0%
 --------------------------------------------------------------------------------
 ```
 
@@ -68,31 +79,35 @@ To see stats for *each file* parsed, pass the `--files` flag:
 ```sh
 $ loc --files src
 --------------------------------------------------------------------------------
- Language             Files        Lines        Blank      Comment         Code
+ Language          Files      Lines      Blank    Comment       Code     % Code
 --------------------------------------------------------------------------------
 --------------------------------------------------------------------------------
- Rust                     2         1028           88           29          911
+ Rust                  3       1777        138        102       1537     100.0%
 --------------------------------------------------------------------------------
-|src/lib.rs                         677           54           19          604
-|src/main.rs                        351           34           10          307
+|src/lib.rs                    1035         79         61        895      58.2%
+|src/main.rs                    513         42         24        447      29.1%
+|src/mapping.rs                 229         17         17        195      12.7%
 ```
 
 By default, the columns will be sorted by `Code` counted in descending order. You can select a different column to sort
-using the `--sort` flag:
+using the `--sort` flag. The last column shows each row's share of the total for that column (of code when sorting by
+`Language`):
 
 ``` shell
 $ loc --files --sort Comment ci
 --------------------------------------------------------------------------------
- Language             Files        Lines        Blank      Comment         Code
+ Language          Files      Lines      Blank    Comment       Code  % Comment
 --------------------------------------------------------------------------------
 --------------------------------------------------------------------------------
- Bourne Shell             4          228           41           27          160
+ Bourne Shell          3         84         18          7         59      70.0%
 --------------------------------------------------------------------------------
-|ci/before_deploy.sh                 68           15           13           40
-|ci/install.sh                       60           13            6           41
-|ci/script.sh                        41            8            8           25
-|ci/utils.sh                         59            5            0           54
-
+|ci/before_deploy.sh             33          9          3         21      30.0%
+|ci/script.sh                    24          6          3         15      30.0%
+|ci/install.sh                   27          3          1         23      10.0%
+--------------------------------------------------------------------------------
+ PowerShell            1         23          7          3         13      30.0%
+--------------------------------------------------------------------------------
+|ci/before_deploy.ps1            23          7          3         13      30.0%
 ```
 
 For scripts and other tools, `--json` and `--csv` print the same counts in a machine-readable
@@ -102,9 +117,9 @@ format. Both work with `--files` and `--sort`:
 $ loc --json src
 {
   "languages": [
-    {"language": "Rust", "files": 3, "lines": 1835, "blank": 145, "comment": 106, "code": 1584}
+    {"language": "Rust", "files": 3, "lines": 1777, "blank": 138, "comment": 102, "code": 1537}
   ],
-  "total": {"files": 3, "lines": 1835, "blank": 145, "comment": 106, "code": 1584}
+  "total": {"files": 3, "lines": 1777, "blank": 138, "comment": 102, "code": 1537}
 }
 ```
 
@@ -112,7 +127,7 @@ $ loc --json src
 $ loc --csv --files src
 path,language,lines,blank,comment,code
 src/lib.rs,Rust,1035,79,61,895
-src/main.rs,Rust,571,49,28,494
+src/main.rs,Rust,513,42,24,447
 src/mapping.rs,Rust,229,17,17,195
 ```
 
@@ -121,30 +136,42 @@ src/mapping.rs,Rust,229,17,17,195
 ``` shell
 $ loc --include 'count'
 --------------------------------------------------------------------------------
- Language             Files        Lines        Blank      Comment         Code
+ Language          Files      Lines      Blank    Comment       Code     % Code
 --------------------------------------------------------------------------------
- Rust                     2          144           23            2          119
+ Rust                  2        534         53          2        479     100.0%
 --------------------------------------------------------------------------------
- Total                    2          144           23            2          119
+ Total                 2        534         53          2        479     100.0%
+--------------------------------------------------------------------------------
 ```
 
 ``` shell
 loc --exclude 'sh$'
 --------------------------------------------------------------------------------
- Language             Files        Lines        Blank      Comment         Code
+ Language          Files      Lines      Blank    Comment       Code     % Code
 --------------------------------------------------------------------------------
- Lua                      2       387088        24193       193544       169351
- Rust                     4         1172          111           31         1030
- C                        4          700           75          155          470
- Markdown                 2          275           38            0          237
- Ada                      2           53           12            9           32
- Toml                     1           26            4            2           20
- Gherkin                  1           12            2            2            8
- OCaml                    1           13            4            6            3
- Handlebars               1            4            0            2            2
- Ruby                     1            4            0            2            2
+ Lua                   4     387098      24193     193549     169356      98.1%
+ Rust                  9       2469        210        113       2146       1.2%
+ C                     8        733         77        168        488       0.3%
+ Markdown              2        395         46          0        349       0.2%
+ Terraform             1         89         13         11         65       0.0%
+ Python                9         62          3         26         33       0.0%
+ Ada                   2         53         12          9         32       0.0%
+ Toml                  1         25          4          0         21       0.0%
+ PowerShell            2         32          8          9         15       0.0%
+ Solidity              1         16          3          3         10       0.0%
+ Gherkin               1         12          2          2          8       0.0%
+ Groovy                1         17          1         10          6       0.0%
+ Haskell               2         18          4          9          5       0.0%
+ Zig                   1          9          2          2          5       0.0%
+ JavaScript            1          6          0          2          4       0.0%
+ Nix                   1          8          2          3          3       0.0%
+ OCaml                 1         13          4          6          3       0.0%
+ Reason                1         13          4          6          3       0.0%
+ Handlebars            1          4          0          2          2       0.0%
+ Ruby                  1          4          0          2          2       0.0%
+ Vue                   1          2          0          1          1       0.0%
 --------------------------------------------------------------------------------
- Total                   19       389347        24439       193753       171155
+ Total                51     391078      24588     193933     172557     100.0%
 --------------------------------------------------------------------------------
 ```
 

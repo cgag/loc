@@ -96,3 +96,52 @@ fn json_and_csv_escape_paths() {
     let csv = loc(dir, &["--csv", "--files"]);
     assert!(csv.contains("\n\"a \"\"b\"\", c\\d.py\",Python,1,0,0,1\n"), "{}", csv);
 }
+
+#[test]
+fn table_shows_share_of_code() {
+    assert_eq!(loc("tests/data", &["nested.py", "nested.c"]), "\
+--------------------------------------------------------------------------------
+ Language          Files      Lines      Blank    Comment       Code     % Code
+--------------------------------------------------------------------------------
+ C                     1          6          0          4          2      66.7%
+ Python                1          4          0          3          1      33.3%
+--------------------------------------------------------------------------------
+ Total                 2         10          0          7          3     100.0%
+--------------------------------------------------------------------------------
+");
+}
+
+#[test]
+fn table_share_follows_sort() {
+    assert_eq!(loc("tests/data", &["--sort", "files", "nested.py", "docstring.py", "nested.c"]), "\
+--------------------------------------------------------------------------------
+ Language          Files      Lines      Blank    Comment       Code    % Files
+--------------------------------------------------------------------------------
+ Python                2         13          1          7          5      66.7%
+ C                     1          6          0          4          2      33.3%
+--------------------------------------------------------------------------------
+ Total                 3         19          1         11          7     100.0%
+--------------------------------------------------------------------------------
+");
+}
+
+#[test]
+fn table_share_of_files_rows() {
+    assert_eq!(loc("tests/data", &["--files", "--sort", "comment", "trailing.py", "nested.py"]), "\
+--------------------------------------------------------------------------------
+ Language          Files      Lines      Blank    Comment       Code  % Comment
+--------------------------------------------------------------------------------
+--------------------------------------------------------------------------------
+ Python                2         10          0          3          7     100.0%
+--------------------------------------------------------------------------------
+|nested.py                        4          0          3          1     100.0%
+|trailing.py                      6          0          0          6       0.0%
+");
+}
+
+#[test]
+fn table_share_of_empty_column() {
+    let out = loc("tests/data", &["--sort", "blank", "nested.py", "nested.c"]);
+    let total = out.lines().find(|l| l.starts_with(" Total")).unwrap();
+    assert!(total.ends_with(" -"), "{}", out);
+}
