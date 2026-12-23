@@ -282,9 +282,20 @@ fn main() {
     let linesep = str_repeat("-", 80);
 
     if by_file {
+        // Paths are never truncated: the table widens to fit the longest one.
+        let path_width = by_lang.values()
+            .flatten()
+            .map(|fc| display_path(&fc.path).chars().count())
+            .max()
+            .unwrap_or(0)
+            .max(PATH_WIDTH);
+        let extra = path_width - PATH_WIDTH;
+        let lang_width = 17 + extra;
+        let linesep = str_repeat("-", 80 + extra);
+
         // print breakdown for each individual file
         println!("{}", linesep);
-        println!(" {0: <17} {1: >8} {2: >12} {3: >12} {4: >12} {5: >12}",
+        println!(" {0: <lang_width$} {1: >8} {2: >12} {3: >12} {4: >12} {5: >12}",
                  "Language",
                  "Files",
                  "Lines",
@@ -302,7 +313,7 @@ fn main() {
             }
 
             println!("{}", linesep);
-            println!(" {0: <17} {1: >8} {2: >12} {3: >12} {4: >12} {5: >12}",
+            println!(" {0: <lang_width$} {1: >8} {2: >12} {3: >12} {4: >12} {5: >12}",
                      lang,
                      filecounts.len(),
                      total.lines,
@@ -323,8 +334,8 @@ fn main() {
 
             println!("{}", linesep);
             for fc in filecounts {
-                println!("|{0: <25} {1: >12} {2: >12} {3: >12} {4: >12}",
-                         last_n_chars(&fc.path, 25),
+                println!("|{0: <path_width$} {1: >12} {2: >12} {3: >12} {4: >12}",
+                         display_path(&fc.path),
                          fc.count.lines,
                          fc.count.blank,
                          fc.count.comment,
@@ -361,12 +372,15 @@ fn main() {
 
 }
 
-// TODO(cgag): i think this is in the stdlib
-fn last_n_chars(s: &str, n: usize) -> String {
-    if s.len() <= n {
-        return String::from(s);
-    }
-    s.chars().skip(s.len() - n).collect::<String>()
+/// The narrowest path column in --files output, which lines up its numbers
+/// with the language rows in an 80 column table.
+const PATH_WIDTH: usize = 26;
+
+/// A path as --files shows it: without a leading ./ or .\, so all paths look alike.
+fn display_path(path: &str) -> &str {
+    path.strip_prefix("./")
+        .or_else(|| path.strip_prefix(".\\"))
+        .unwrap_or(path)
 }
 
 // TODO(cgag): i think this is in the stdlib
