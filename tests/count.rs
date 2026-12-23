@@ -315,3 +315,63 @@ test_count![STRINGS_PY,
             strings_py_comment,
             strings_py_blank,
             strings_py_lines];
+
+const TRAILING_C: &'static str = "tests/data/trailing.c";
+const TRAILING_C_EXPECTED: Count = Count {
+    code: 4,
+    blank: 0,
+    comment: 2,
+    lines: 4+0+2,
+};
+test_count![TRAILING_C,
+            TRAILING_C_EXPECTED,
+            trailing_c_count,
+            trailing_c_code,
+            trailing_c_comment,
+            trailing_c_blank,
+            trailing_c_lines];
+
+const TRAILING_PY: &'static str = "tests/data/trailing.py";
+const TRAILING_PY_EXPECTED: Count = Count {
+    code: 4,
+    blank: 0,
+    comment: 2,
+    lines: 4+0+2,
+};
+test_count![TRAILING_PY,
+            TRAILING_PY_EXPECTED,
+            trailing_py_count,
+            trailing_py_code,
+            trailing_py_comment,
+            trailing_py_blank,
+            trailing_py_lines];
+
+const TRAILING_LUA: &'static str = "tests/data/trailing.lua";
+const TRAILING_LUA_EXPECTED: Count = Count {
+    code: 3,
+    blank: 0,
+    comment: 1,
+    lines: 3+0+1,
+};
+test_count![TRAILING_LUA,
+            TRAILING_LUA_EXPECTED,
+            trailing_lua_count,
+            trailing_lua_code,
+            trailing_lua_comment,
+            trailing_lua_blank,
+            trailing_lua_lines];
+
+const TRAILING_HS: &'static str = "tests/data/trailing.hs";
+const TRAILING_HS_EXPECTED: Count = Count {
+    code: 3,
+    blank: 0,
+    comment: 1,
+    lines: 3+0+1,
+};
+test_count![TRAILING_HS,
+            TRAILING_HS_EXPECTED,
+            trailing_hs_count,
+            trailing_hs_code,
+            trailing_hs_comment,
+            trailing_hs_blank,
+            trailing_hs_lines];

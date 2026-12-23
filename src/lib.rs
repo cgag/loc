@@ -664,6 +664,34 @@ fn quotes_for_lang(lang: Lang) -> &'static [Quote] {
     }
 }
 
+/// Whether a single-line comment marker after code on the same line starts a comment.
+/// Only for languages whose literals are skipped, so "http://" isn't taken for one.
+fn trailing_comments_for_lang(lang: Lang) -> bool {
+    match lang {
+        // CSS has no // comments, and url(http://...) needn't be quoted in any of these.
+        // Vue and Svelte templates hold prose with bare links. Pascal lists (* as a single.
+        Css | Less | Sass | Stylus | Vue | Svelte | Pascal | LinkerScript => false,
+        _ => quotes_for_lang(lang).len() > 0,
+    }
+}
+
+/// Whether `rest` starts with a single-line comment.
+fn starts_single_comment(rest: &[u8], singles: &[&str], lang: Lang) -> bool {
+    singles.iter().any(|single| {
+        if !rest.starts_with(single.as_bytes()) {
+            return false;
+        }
+        match lang {
+            // In Haskell -- followed by a symbol, like --> or --|, is an operator.
+            Agda | Dhall | Elm | Haskell | Idris | PureScript if *single == "--" => {
+                let after = rest.iter().skip_while(|&&c| c == b'-').next();
+                !matches!(after, Some(c) if b"!#$%&*+./<=>?@\\^|~:".contains(c))
+            }
+            _ => true,
+        }
+    })
+}
+
 /// If a literal opens at `pos`, returns the index just past its end.
 fn skip_literal(line: &[u8], pos: usize, quotes: &[Quote]) -> Option<usize> {
     let b = line[pos];
@@ -756,6 +784,7 @@ pub fn count(filepath: &str) -> Count {
 pub fn count_lang(filepath: &str, lang: Lang) -> Count {
     let (singles, multis) = counter_config_for_lang(lang);
     let quotes = quotes_for_lang(lang);
+    let trailing_comments = trailing_comments_for_lang(lang);
 
     let mfile = File::open(filepath);
     let mut file = match mfile {
@@ -834,17 +863,27 @@ pub fn count_lang(filepath: &str, lang: Lang) -> Count {
                 }
             }
 
-            // Skip string and char literals so a "/*" in one doesn't open a comment.
-            // Starts are checked first, so Python's ''' still opens a docstring.
+            // Skip string and char literals so a "/*" in one doesn't open a comment,
+            // and stop at a trailing // comment so a "/*" in that doesn't either.
+            // Starts are checked first, so Python's ''' still opens a docstring
+            // and Lua's --[[ isn't taken for a -- comment.
             if multi_stack.is_empty() && quotes.len() > 0 {
                 let rest = &line.as_bytes()[pos..];
-                if matches!(rest[0], b'"' | b'\'' | b'`')
+                let maybe_literal = matches!(rest[0], b'"' | b'\'' | b'`');
+                let maybe_single = trailing_comments
+                    && singles.iter().any(|single| single.as_bytes()[0] == rest[0]);
+                if (maybe_literal || maybe_single)
                     && !multis.iter().any(|(start, _)| rest.starts_with(start.as_bytes()))
                 {
-                    if let Some(end) = skip_literal(line.as_bytes(), pos, quotes) {
-                        pos = end;
-                        found_code = multis.len();
-                        continue 'outer;
+                    if maybe_single && starts_single_comment(rest, &singles, lang) {
+                        break 'outer;
+                    }
+                    if maybe_literal {
+                        if let Some(end) = skip_literal(line.as_bytes(), pos, quotes) {
+                            pos = end;
+                            found_code = multis.len();
+                            continue 'outer;
+                        }
                     }
                 }
             }
