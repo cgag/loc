@@ -333,10 +333,10 @@ test_count![TRAILING_C,
 
 const TRAILING_PY: &'static str = "tests/data/trailing.py";
 const TRAILING_PY_EXPECTED: Count = Count {
-    code: 4,
+    code: 6,
     blank: 0,
-    comment: 2,
-    lines: 4+0+2,
+    comment: 0,
+    lines: 6+0+0,
 };
 test_count![TRAILING_PY,
             TRAILING_PY_EXPECTED,
@@ -378,10 +378,10 @@ test_count![TRAILING_HS,
 
 const ESCAPED_DOCSTRING: &'static str = "tests/data/escaped_docstring.py";
 const ESCAPED_DOCSTRING_EXPECTED: Count = Count {
-    code: 5,
+    code: 3,
     blank: 0,
-    comment: 3,
-    lines: 5+0+3,
+    comment: 5,
+    lines: 3+0+5,
 };
 test_count![ESCAPED_DOCSTRING,
             ESCAPED_DOCSTRING_EXPECTED,
@@ -390,6 +390,21 @@ test_count![ESCAPED_DOCSTRING,
             escaped_docstring_comment,
             escaped_docstring_blank,
             escaped_docstring_lines];
+
+const TRIPLE_STRINGS_PY: &'static str = "tests/data/triple_strings.py";
+const TRIPLE_STRINGS_PY_EXPECTED: Count = Count {
+    code: 10,
+    blank: 0,
+    comment: 4,
+    lines: 10+0+4,
+};
+test_count![TRIPLE_STRINGS_PY,
+            TRIPLE_STRINGS_PY_EXPECTED,
+            triple_strings_py_count,
+            triple_strings_py_code,
+            triple_strings_py_comment,
+            triple_strings_py_blank,
+            triple_strings_py_lines];
 
 const NESTED_C: &'static str = "tests/data/nested.c";
 const NESTED_C_EXPECTED: Count = Count {
@@ -423,10 +438,10 @@ test_count![NESTED_RS,
 
 const NESTED_PY: &'static str = "tests/data/nested.py";
 const NESTED_PY_EXPECTED: Count = Count {
-    code: 2,
+    code: 1,
     blank: 0,
-    comment: 2,
-    lines: 2+0+2,
+    comment: 3,
+    lines: 1+0+3,
 };
 test_count![NESTED_PY,
             NESTED_PY_EXPECTED,

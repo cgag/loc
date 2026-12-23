@@ -796,9 +796,10 @@ pub fn count_lang(filepath: &str, lang: Lang) -> Count {
     let (singles, multis) = counter_config_for_lang(lang);
     let quotes = quotes_for_lang(lang);
     let trailing_comments = trailing_comments_for_lang(lang);
-    // Python's ''' and """ "comments" are strings, where \""" doesn't close them.
     let nested_comments = nested_comments_for_lang(lang);
-    let escapes_in_multis = matches!(lang, Python | Cython | Mojo);
+    // Python's ''' and """ "comments" are strings, where \""" doesn't close them.
+    // Only one that starts a line is a docstring; anywhere else it's code.
+    let triple_quoted_strings = matches!(lang, Python | Cython | Mojo);
 
     let mfile = File::open(filepath);
     let mut file = match mfile {
@@ -814,6 +815,8 @@ pub fn count_lang(filepath: &str, lang: Lang) -> Count {
 
     let mut c = Count::default();
     let mut multi_stack: Vec<(&str, &str)> = vec![];
+    // The closing delimiter of a triple-quoted string that isn't a docstring.
+    let mut open_string: Option<&str> = None;
 
     'line: for byte_line in ByteLines(&bytes).lines() {
         let line = match std::str::from_utf8(byte_line) {
@@ -833,7 +836,7 @@ pub fn count_lang(filepath: &str, lang: Lang) -> Count {
         // if we match a single line comment, count it and go onto next line
         // TODO(cgag): is the multiline comment start symbol ever the shorter one?
         // if multi_stack.is_empty, then we're not currently in a multiline comment
-        if multi_stack.is_empty() {
+        if multi_stack.is_empty() && open_string.is_none() {
             for single_start in singles.iter() {
                 if line.starts_with(single_start) {
                     // if this single_start is a prefix of a multi_start,
@@ -862,15 +865,38 @@ pub fn count_lang(filepath: &str, lang: Lang) -> Count {
         }
 
         let mut pos = 0;
-        let mut found_code = 0;
+        let mut found_code = if open_string.is_some() { multis.len() } else { 0 };
         let line_len = line.len();
         let contains_utf8 = (0..line_len).any(|i| !line.is_char_boundary(i));
 
+        // A string prefix doesn't stop a docstring starting the line, as in r"""...""".
+        if triple_quoted_strings && multi_stack.is_empty() && open_string.is_none() {
+            let bytes = line.as_bytes();
+            if matches!(bytes[0], b'r' | b'R' | b'u' | b'U')
+                && multis.iter().any(|(start, _)| bytes[1..].starts_with(start.as_bytes()))
+            {
+                pos = 1;
+            }
+        }
+        let line_start = pos;
+
         'outer: while pos < line_len {
+            if let Some(end) = open_string {
+                if line.as_bytes()[pos] == b'\\' {
+                    pos += 2;
+                } else if line.as_bytes()[pos..].starts_with(end.as_bytes()) {
+                    pos += end.len();
+                    open_string = None;
+                } else {
+                    pos += 1;
+                }
+                continue 'outer;
+            }
+
             // Check for the end of the current comment before looking for starts, so
             // comments whose start and end are the same (like ''' in Python) can close.
             if let Some((_, end)) = multi_stack.last() {
-                if escapes_in_multis && line.as_bytes()[pos] == b'\\' {
+                if triple_quoted_strings && line.as_bytes()[pos] == b'\\' {
                     pos += 2;
                     continue 'outer;
                 }
@@ -930,7 +956,12 @@ pub fn count_lang(filepath: &str, lang: Lang) -> Count {
 
                 if pos + start_len <= line_len && &line[pos..pos + start_len] == *start {
                     pos += start_len;
-                    multi_stack.push(*multi);
+                    if triple_quoted_strings && multi_stack.is_empty() && pos - start_len != line_start {
+                        open_string = Some(*end);
+                        found_code = multis.len();
+                    } else {
+                        multi_stack.push(*multi);
+                    }
                     continue 'outer;
                 }
 
