@@ -664,6 +664,17 @@ fn quotes_for_lang(lang: Lang) -> &'static [Quote] {
     }
 }
 
+/// Whether a block comment start inside a block comment opens a nested one.
+/// In C, Java, JS and most others it doesn't: `/* /* */` is one whole comment.
+fn nested_comments_for_lang(lang: Lang) -> bool {
+    match lang {
+        Rust | Ron | Swift | Scala | Kotlin | Dart | Lean | Julia | Lisp | Isabelle
+        | Agda | Dhall | Elm | Haskell | Idris | PureScript
+        | Coq | FSharp | OCaml | Sml | Wolfram => true,
+        _ => false,
+    }
+}
+
 /// Whether a single-line comment marker after code on the same line starts a comment.
 /// Only for languages whose literals are skipped, so "http://" isn't taken for one.
 fn trailing_comments_for_lang(lang: Lang) -> bool {
@@ -786,6 +797,7 @@ pub fn count_lang(filepath: &str, lang: Lang) -> Count {
     let quotes = quotes_for_lang(lang);
     let trailing_comments = trailing_comments_for_lang(lang);
     // Python's ''' and """ "comments" are strings, where \""" doesn't close them.
+    let nested_comments = nested_comments_for_lang(lang);
     let escapes_in_multis = matches!(lang, Python | Cython | Mojo);
 
     let mfile = File::open(filepath);
@@ -865,6 +877,10 @@ pub fn count_lang(filepath: &str, lang: Lang) -> Count {
                 if line.as_bytes()[pos..].starts_with(end.as_bytes()) {
                     pos += end.len();
                     let _ = multi_stack.pop();
+                    continue 'outer;
+                }
+                if !nested_comments {
+                    pos += 1;
                     continue 'outer;
                 }
             }

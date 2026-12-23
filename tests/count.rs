@@ -390,3 +390,63 @@ test_count![ESCAPED_DOCSTRING,
             escaped_docstring_comment,
             escaped_docstring_blank,
             escaped_docstring_lines];
+
+const NESTED_C: &'static str = "tests/data/nested.c";
+const NESTED_C_EXPECTED: Count = Count {
+    code: 2,
+    blank: 0,
+    comment: 4,
+    lines: 2+0+4,
+};
+test_count![NESTED_C,
+            NESTED_C_EXPECTED,
+            nested_c_count,
+            nested_c_code,
+            nested_c_comment,
+            nested_c_blank,
+            nested_c_lines];
+
+const NESTED_RS: &'static str = "tests/data/nested.rs";
+const NESTED_RS_EXPECTED: Count = Count {
+    code: 2,
+    blank: 0,
+    comment: 4,
+    lines: 2+0+4,
+};
+test_count![NESTED_RS,
+            NESTED_RS_EXPECTED,
+            nested_rs_count,
+            nested_rs_code,
+            nested_rs_comment,
+            nested_rs_blank,
+            nested_rs_lines];
+
+const NESTED_PY: &'static str = "tests/data/nested.py";
+const NESTED_PY_EXPECTED: Count = Count {
+    code: 2,
+    blank: 0,
+    comment: 2,
+    lines: 2+0+2,
+};
+test_count![NESTED_PY,
+            NESTED_PY_EXPECTED,
+            nested_py_count,
+            nested_py_code,
+            nested_py_comment,
+            nested_py_blank,
+            nested_py_lines];
+
+const NESTED_VUE: &'static str = "tests/data/nested.vue";
+const NESTED_VUE_EXPECTED: Count = Count {
+    code: 1,
+    blank: 0,
+    comment: 1,
+    lines: 1+0+1,
+};
+test_count![NESTED_VUE,
+            NESTED_VUE_EXPECTED,
+            nested_vue_count,
+            nested_vue_code,
+            nested_vue_comment,
+            nested_vue_blank,
+            nested_vue_lines];
