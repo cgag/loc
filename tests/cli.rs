@@ -230,3 +230,15 @@ fn files_reports_skipped_extensions() {
 fn f_is_short_for_files() {
     assert_eq!(loc("tests/data", &["-f", "nested.py"]), loc("tests/data", &["--files", "nested.py"]));
 }
+
+#[test]
+fn include_and_exclude_take_one_regex_each() {
+    // The target after a regex is a target, not a second regex.
+    assert_eq!(loc(".", &["--csv", "--include", "nested", "tests/data"]),
+               loc("tests/data", &["--csv", "nested.c", "nested-comments.hs", "nested.py", "nested.rs",
+                                   "nested.vue"]));
+    // Several regexes are given by repeating the flag.
+    assert_eq!(loc(".", &["--csv", "--exclude", r"\.(rs|hs)$", "--exclude", r"\.vue$", "--include", "nested",
+                          "tests/data"]),
+               loc("tests/data", &["--csv", "nested.c", "nested.py"]));
+}
