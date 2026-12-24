@@ -1,13 +1,43 @@
-use std::process::Command;
+use std::fs;
+use std::process::{Command, Output};
 
-fn loc(dir: &str, args: &[&str]) -> String {
-    let output = Command::new(env!("CARGO_BIN_EXE_loc"))
+/// Runs loc with `home` as its home directory, so a loc-mapping.txt on the
+/// machine running the tests doesn't change what they see.
+fn run(dir: &str, args: &[&str], home: &str) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_loc"))
         .args(args)
         .current_dir(dir)
+        .env("HOME", home)
+        .env_remove("USERPROFILE")
+        .stdin(std::process::Stdio::null())
         .output()
-        .expect("failed to run loc");
-    assert!(output.status.success());
+        .expect("failed to run loc")
+}
+
+const EMPTY_HOME: &str = concat!(env!("CARGO_TARGET_TMPDIR"), "/empty_home");
+
+fn loc(dir: &str, args: &[&str]) -> String {
+    let output = run(dir, args, EMPTY_HOME);
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     String::from_utf8(output.stdout).unwrap()
+}
+
+/// A project with files loc doesn't know, and a home directory for it.
+fn custom_project(name: &str) -> (String, String) {
+    let base = format!("{}/{}", env!("CARGO_TARGET_TMPDIR"), name);
+    let _ = fs::remove_dir_all(&base);
+    let dir = format!("{}/project", base);
+    let home = format!("{}/home", base);
+    fs::create_dir_all(&dir).unwrap();
+    fs::create_dir_all(format!("{}/.config", home)).unwrap();
+    fs::write(format!("{}/a.circom", dir), "pragma circom 2.0.0;\n// comment\n/* block */\ntemplate A() {}\n").unwrap();
+    fs::write(format!("{}/Makefile.PL", dir), "all:\n\techo hi\n").unwrap();
+    (dir, home)
+}
+
+fn csv(out: &Output) -> String {
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8(out.stdout.clone()).unwrap()
 }
 
 fn loc_files(dir: &str, target: &str) -> Vec<String> {
@@ -144,4 +174,54 @@ fn table_share_of_empty_column() {
     let out = loc("tests/data", &["--sort", "blank", "nested.py", "nested.c"]);
     let total = out.lines().find(|l| l.starts_with(" Total")).unwrap();
     assert!(total.ends_with(" -"), "{}", out);
+}
+
+#[test]
+fn map_counts_unknown_extension_as_language() {
+    let (dir, home) = custom_project("map_flag");
+    assert_eq!(csv(&run(&dir, &["--csv", "."], &home)), "language,files,lines,blank,comment,code\n\
+                                                       Makefile,1,2,0,0,2\n");
+    assert_eq!(csv(&run(&dir, &["--csv", "--map", ".CIRCOM=c", "."], &home)),
+               "language,files,lines,blank,comment,code\n\
+                C,1,4,0,2,2\n\
+                Makefile,1,2,0,0,2\n");
+}
+
+#[test]
+fn map_leaves_special_file_names_alone() {
+    let (dir, home) = custom_project("map_special_names");
+    let out = csv(&run(&dir, &["--csv", "--map", "pl=Prolog", "."], &home));
+    assert!(out.contains("\nMakefile,1,"), "{}", out);
+}
+
+#[test]
+fn map_rejects_unknown_language() {
+    let (dir, home) = custom_project("map_unknown_language");
+    let out = run(&dir, &["--map", "circom=pyhton", "."], &home);
+    assert!(!out.status.success());
+    assert_eq!(String::from_utf8_lossy(&out.stderr),
+               "Error: unknown language in --map circom=pyhton, perhaps you meant 'Python'?\n");
+    assert!(out.stdout.is_empty());
+}
+
+#[test]
+fn config_file_maps_extensions_and_map_wins() {
+    let (dir, home) = custom_project("map_config_file");
+    fs::write(format!("{}/.config/loc-mapping.txt", home), ".circom C\n").unwrap();
+    let out = csv(&run(&dir, &["--csv", "."], &home));
+    assert!(out.contains("\nC,1,4,0,2,2\n"), "{}", out);
+    let out = csv(&run(&dir, &["--csv", "--map", "circom=Plain Text", "."], &home));
+    assert!(out.contains("\nPlain Text,1,4,0,0,4\n"), "{}", out);
+}
+
+#[test]
+fn files_reports_skipped_extensions() {
+    let (dir, home) = custom_project("map_skipped");
+    fs::write(format!("{}/logo.png", dir), b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR").unwrap();
+    let out = run(&dir, &["--files", "."], &home);
+    assert_eq!(String::from_utf8_lossy(&out.stderr),
+               "loc: skipped 1 file with unknown extensions: .circom (1). \
+                Use --map EXT=LANG to count them.\n");
+    let out = run(&dir, &["."], &home);
+    assert!(out.stderr.is_empty(), "{}", String::from_utf8_lossy(&out.stderr));
 }

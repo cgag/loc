@@ -13,8 +13,10 @@ use ignore::WalkBuilder;
 
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
-use std::cmp::{max, Ordering};
-use std::io::{self, Write};
+use std::cmp::{max, min, Ordering};
+use std::fs::File;
+use std::io::{self, Read, Write};
+use std::path::Path;
 use std::thread;
 use std::str::FromStr;
 
@@ -32,6 +34,8 @@ enum Work {
 
 struct Worker {
     chan: Stealer<Work>,
+    /// Whether to count skipped files, which --files reports.
+    note_skipped: bool,
 }
 
 #[derive(Clone)]
@@ -43,8 +47,10 @@ struct FileCount {
 
 // This concurrency pattern ripped directly from ripgrep
 impl Worker {
-    fn run(self) -> Vec<FileCount> {
+    /// The counts, and how many files of each unrecognized extension were skipped.
+    fn run(self) -> (Vec<FileCount>, HashMap<String, u32>) {
         let mut v: Vec<FileCount> = vec![];
+        let mut skipped = HashMap::new();
         loop {
             match self.chan.steal() {
                 // What causes these?
@@ -59,11 +65,18 @@ impl Worker {
                             path,
                             count,
                         });
+                    } else if self.note_skipped {
+                        let ext = Path::new(&path).extension().and_then(|e| e.to_str());
+                        if let Some(ext) = ext {
+                            if is_text(&path) {
+                                *skipped.entry(ext.to_lowercase()).or_insert(0) += 1;
+                            }
+                        }
                     }
                 }
             };
         }
-        v
+        (v, skipped)
     }
 }
 
@@ -141,6 +154,14 @@ fn main() {
              .long("csv")
              .takes_value(false)
              .help("Print results as CSV"))
+        .arg(Arg::with_name("map")
+             .required(false)
+             .multiple(true)
+             .number_of_values(1)
+             .long("map")
+             .value_name("EXT=LANG")
+             .takes_value(true)
+             .help("Count files with extension EXT as language LANG, like --map circom=C"))
         .arg(Arg::with_name("sort")
             .required(false)
             .long("sort")
@@ -223,15 +244,26 @@ fn main() {
         None => None,
     };
 
+    let overrides = match matches.values_of("map") {
+        Some(maps) => match parse_maps(maps) {
+            Ok(overrides) => overrides,
+            Err(e) => {
+                eprintln!("Error: {}", e);
+                std::process::exit(1);
+            }
+        },
+        None => HashMap::new(),
+    };
+
     let threads = num_cpus::get();
     let mut workers = vec![];
     let (workq, stealer) = deque::new();
     for _ in 0..threads {
-        let worker = Worker { chan: stealer.clone() };
+        let worker = Worker { chan: stealer.clone(), note_skipped: by_file };
         workers.push(thread::spawn(|| worker.run()));
     }
 
-    let mut mapping = Mapping::load();
+    let mut mapping = Mapping::load(overrides);
     // Files whose language we have to ask the user about. We ask after the workers are
     // done, since they spin while waiting for work.
     let mut to_ask = vec![];
@@ -271,9 +303,15 @@ fn main() {
     }
 
     let mut filecounts: Vec<FileCount> = Vec::new();
+    let mut skipped: HashMap<String, u32> = HashMap::new();
     for worker in workers {
-        filecounts.extend(worker.join().unwrap().iter().cloned())
+        let (counts, worker_skipped) = worker.join().unwrap();
+        filecounts.extend(counts);
+        for (ext, n) in worker_skipped {
+            *skipped.entry(ext).or_insert(0) += n;
+        }
     }
+    report_skipped(&skipped);
 
     for (path, project, ext) in to_ask {
         let lang = mapping.ask(&project, &ext, &path);
@@ -306,6 +344,63 @@ fn main() {
     }
 
     print_table(&langs, by_file, &sort);
+}
+
+/// The languages given with --map, by extension.
+fn parse_maps<'a>(maps: impl Iterator<Item = &'a str>) -> Result<HashMap<String, Lang>, String> {
+    let mut overrides = HashMap::new();
+    for map in maps {
+        let (ext, name) = match map.split_once('=') {
+            Some((ext, name)) if !ext.trim().trim_start_matches('.').is_empty() => (ext, name),
+            _ => return Err(format!("--map takes EXT=LANG, like --map circom=C, not '{}'", map)),
+        };
+        let lang = match Lang::from_name(name) {
+            Some(lang) => lang,
+            None => {
+                let name = name.trim().to_lowercase();
+                let closest = Lang::ALL.iter()
+                    .filter(|&&lang| lang != Lang::Unrecognized)
+                    .map(|&lang| {
+                        let shown = distance(&lang.to_s().to_lowercase(), &name);
+                        let word = distance(&format!("{:?}", lang).to_lowercase(), &name);
+                        (min(shown, word), lang)
+                    })
+                    .min()
+                    .filter(|&(d, _)| d <= 2);
+                let hint = match closest {
+                    Some((_, lang)) => format!(", perhaps you meant '{}'?", lang),
+                    None => ". Use a language loc shows, like C, Python or \"Plain Text\".".to_string(),
+                };
+                return Err(format!("unknown language in --map {}{}", map, hint));
+            }
+        };
+        overrides.insert(ext.trim().trim_start_matches('.').to_lowercase(), lang);
+    }
+    Ok(overrides)
+}
+
+/// Whether a file looks like text: no zero byte in its first 8 KB, as in ripgrep and git.
+fn is_text(path: &str) -> bool {
+    let mut start = [0; 8192];
+    match File::open(path).and_then(|mut file| file.read(&mut start)) {
+        Ok(n) => !start[..n].contains(&0),
+        Err(_) => false,
+    }
+}
+
+/// Tell the user which file extensions weren't counted, most common first, and how
+/// to count them.
+fn report_skipped(skipped: &HashMap<String, u32>) {
+    if skipped.is_empty() {
+        return;
+    }
+    let mut exts: Vec<(&String, &u32)> = skipped.iter().collect();
+    exts.sort_by(|&(e1, n1), &(e2, n2)| n2.cmp(n1).then_with(|| e1.cmp(e2)));
+    let total: u32 = skipped.values().sum();
+    let shown: Vec<String> = exts.iter().take(5).map(|&(ext, n)| format!(".{} ({})", ext, n)).collect();
+    let more = if exts.len() > 5 { format!(" and {} more", exts.len() - 5) } else { String::new() };
+    eprintln!("loc: skipped {} {} with unknown extensions: {}{}. Use --map EXT=LANG to count them.",
+              total, if total == 1 { "file" } else { "files" }, shown.join(", "), more);
 }
 
 /// Languages with their totals and files, sorted by `sort` with ties broken by name

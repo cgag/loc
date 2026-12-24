@@ -175,6 +175,25 @@ loc --exclude 'sh$'
 --------------------------------------------------------------------------------
 ```
 
+Files with extensions loc doesn't know are skipped; `loc --files` lists how many it skipped of each. To count them
+as a language loc knows, so its comments are recognized, use `--map EXT=LANG`. It can be repeated, and it also
+overrides loc's own choices:
+
+``` shell
+$ loc --map circom=C --map hdbs=Handlebars
+```
+
+`LANG` is a name loc shows, in any case, like `C`, `Python` or `"Plain Text"`, or its one-word form, like `Text`
+or `Cpp`. Mapping to `Text` counts the lines without looking for comments. To make a mapping stick, add it to
+`~/.config/loc-mapping.txt`, for every project or for one:
+
+```
+.circom C
+.hdbs Handlebars /Users/me/Projects/some-project
+```
+
+`--map` wins over the file, and a line for a project wins over one without.
+
 
 ### Known Issues
 Fortran has a rule that comments must start with the first character of a line. I only check if it's the first non-whitespace character of a line. I don't know
@@ -202,7 +221,8 @@ Extensions shared by several languages:
 Some extensions are used by more than one language, like `.pl` (Perl and Prolog). When loc finds such files in a
 project it asks which language the project uses, and saves the answer in `~/.config/loc-mapping.txt`. A project
 is the nearest directory with a `.git` in it, or the directory loc was run on. When loc isn't run in a terminal it
-doesn't ask, and counts the files as the first language listed (Perl for `.pl`). The file has one line per choice:
+doesn't ask, and counts the files as the first language listed (Perl for `.pl`). The file has one line per choice,
+and `--map pl=Prolog` overrides it for one run:
 
 ```
 .pl Prolog /Users/me/Projects/some-project

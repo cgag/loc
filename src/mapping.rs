@@ -1,9 +1,12 @@
-//! Per-project choice of language for file extensions that several languages
-//! use (see `ambiguous_langs`). Choices are asked for interactively and saved
-//! in ~/.config/loc-mapping.txt, one per line:
+//! Which language files with a given extension are, when that isn't loc's
+//! built-in choice: for extensions loc doesn't know, ones it counts as something
+//! else, and ones several languages use (see `ambiguous_langs`), which loc asks
+//! about. Choices are read from `--map` and from ~/.config/loc-mapping.txt, one
+//! per line, for one project or for all of them:
 //!
 //! ```text
 //! .pl Prolog /Users/me/Projects/some-project
+//! .circom C
 //! ```
 
 use std::collections::{HashMap, HashSet};
@@ -24,9 +27,22 @@ pub enum Resolution {
     Ask(PathBuf, String),
 }
 
+/// What loc-mapping.txt says.
+#[derive(Default)]
+pub struct Config {
+    /// Languages of extensions in one project.
+    pub per_project: HashMap<Key, Lang>,
+    /// Languages of extensions everywhere.
+    pub everywhere: HashMap<String, Lang>,
+}
+
 pub struct Mapping {
     config_path: Option<PathBuf>,
-    entries: HashMap<Key, Lang>,
+    config: Config,
+    /// Extensions some project has a choice for: only these need the file's project.
+    project_exts: HashSet<String>,
+    /// Choices from --map, which win over the config file.
+    overrides: HashMap<String, Lang>,
     interactive: bool,
     warned: HashSet<Key>,
 }
@@ -45,29 +61,47 @@ fn lang_named(ext: &str, name: &str) -> Option<Lang> {
 }
 
 /// Parse the config file. Lines that can't be understood are reported on stderr and skipped.
-pub fn parse(text: &str) -> HashMap<Key, Lang> {
-    let mut entries = HashMap::new();
+pub fn parse(text: &str) -> Config {
+    let mut config = Config::default();
     for line in text.lines() {
         let line = line.trim();
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        let mut parts = line.splitn(3, ' ');
-        let parsed = match (parts.next(), parts.next(), parts.next()) {
-            (Some(ext), Some(name), Some(project)) => {
-                let ext = ext.trim_start_matches('.').to_lowercase();
-                lang_named(&ext, name).map(|lang| ((PathBuf::from(project.trim()), ext), lang))
+        match parse_line(line) {
+            Some((ext, lang, Some(project))) => {
+                config.per_project.insert((project, ext), lang);
             }
-            _ => None,
-        };
-        match parsed {
-            Some((key, lang)) => {
-                entries.insert(key, lang);
+            Some((ext, lang, None)) => {
+                config.everywhere.insert(ext, lang);
             }
             None => eprintln!("loc: ignoring unrecognized line in loc-mapping.txt: {}", line),
         }
     }
-    entries
+    config
+}
+
+/// `.<extension> <language> [<project directory>]`. Language names can contain
+/// spaces, like "Plain Text", so the longest one that starts the rest is used.
+fn parse_line(line: &str) -> Option<(String, Lang, Option<PathBuf>)> {
+    let (ext, rest) = line.split_once(' ')?;
+    let ext = ext.trim_start_matches('.').to_lowercase();
+    if ext.is_empty() {
+        return None;
+    }
+    let rest = rest.trim_start();
+    let (lang, name_len) = Lang::ALL.iter()
+        .filter(|&&lang| lang != Lang::Unrecognized)
+        .flat_map(|&lang| vec![(lang, lang.to_s().to_string()), (lang, format!("{:?}", lang))])
+        .filter(|&(_, ref name)| {
+            rest.get(..name.len()).map_or(false, |start| start.eq_ignore_ascii_case(name))
+                && rest[name.len()..].chars().next().map_or(true, |c| c == ' ')
+        })
+        .map(|(lang, name)| (lang, name.len()))
+        .max_by_key(|&(_, len)| len)?;
+    let project = rest[name_len..].trim();
+    let project = if project.is_empty() { None } else { Some(PathBuf::from(project)) };
+    Some((ext, lang, project))
 }
 
 pub fn format_line(project: &Path, ext: &str, lang: Lang) -> String {
@@ -97,42 +131,66 @@ pub fn fallback_root(target: &str) -> PathBuf {
     }
 }
 
-fn ambiguous_ext(filepath: &str) -> Option<(String, &'static [Lang])> {
-    let ext = Path::new(filepath).extension()?.to_str()?.to_lowercase();
-    let langs = ambiguous_langs(&ext)?;
-    // Special file names (like Makefile.PL) win over the extension.
-    if lang_from_ext(filepath) != langs[0] {
-        return None;
-    }
-    Some((ext, langs))
+fn file_ext(filepath: &str) -> Option<String> {
+    Some(Path::new(filepath).extension()?.to_str()?.to_lowercase())
+}
+
+/// Special file names, like Makefile.PL or CMakeLists.txt, win over their extension.
+fn named_specially(filepath: &str, ext: &str) -> bool {
+    lang_from_ext(filepath) != lang_from_ext(&format!("x.{}", ext))
 }
 
 impl Mapping {
-    pub fn load() -> Mapping {
+    /// The config file's choices, with `overrides` (from --map) winning over them.
+    pub fn load(overrides: HashMap<String, Lang>) -> Mapping {
         let config_path = config_path();
-        let entries = config_path
+        let config = config_path
             .as_ref()
             .and_then(|path| fs::read_to_string(path).ok())
             .map(|text| parse(&text))
             .unwrap_or_default();
         Mapping {
             config_path,
-            entries,
+            project_exts: config.per_project.keys().map(|&(_, ref ext)| ext.clone()).collect(),
+            config,
+            overrides,
             interactive: io::stdin().is_terminal() && io::stderr().is_terminal(),
             warned: HashSet::new(),
         }
     }
 
     pub fn resolve(&mut self, filepath: &str, fallback: &Path) -> Resolution {
-        let (ext, langs) = match ambiguous_ext(filepath) {
-            Some(x) => x,
+        let ext = match file_ext(filepath) {
+            Some(ext) => ext,
             None => return Resolution::NotAmbiguous,
         };
-        let project = project_root(Path::new(filepath), fallback);
-        let key = (project, ext);
-        if let Some(lang) = self.entries.get(&key) {
-            return Resolution::Known(*lang);
+        let has_choice = self.overrides.contains_key(&ext)
+            || self.project_exts.contains(&ext)
+            || self.config.everywhere.contains_key(&ext)
+            || ambiguous_langs(&ext).is_some();
+        if !has_choice || named_specially(filepath, &ext) {
+            return Resolution::NotAmbiguous;
         }
+        if let Some(&lang) = self.overrides.get(&ext) {
+            return Resolution::Known(lang);
+        }
+        let mut project = None;
+        if self.project_exts.contains(&ext) {
+            let key = (project_root(Path::new(filepath), fallback), ext.clone());
+            if let Some(&lang) = self.config.per_project.get(&key) {
+                return Resolution::Known(lang);
+            }
+            project = Some(key.0);
+        }
+        if let Some(&lang) = self.config.everywhere.get(&ext) {
+            return Resolution::Known(lang);
+        }
+        let langs = match ambiguous_langs(&ext) {
+            Some(langs) => langs,
+            None => return Resolution::NotAmbiguous,
+        };
+        let project = project.unwrap_or_else(|| project_root(Path::new(filepath), fallback));
+        let key = (project, ext);
         if self.interactive {
             return Resolution::Ask(key.0, key.1);
         }
@@ -157,7 +215,7 @@ impl Mapping {
     /// save it. Asks only once per project and extension.
     pub fn ask(&mut self, project: &Path, ext: &str, example: &str) -> Lang {
         let key = (project.to_path_buf(), ext.to_string());
-        if let Some(lang) = self.entries.get(&key) {
+        if let Some(lang) = self.config.per_project.get(&key) {
             return *lang;
         }
         let langs = ambiguous_langs(ext).expect("ask called for an unambiguous extension");
@@ -169,7 +227,7 @@ impl Mapping {
             // No answer (stdin closed): use the default for this run only.
             None => langs[0],
         };
-        self.entries.insert(key, lang);
+        self.config.per_project.insert(key, lang);
         lang
     }
 
@@ -185,8 +243,8 @@ impl Mapping {
             let is_new = !path.exists();
             let mut file = OpenOptions::new().create(true).append(true).open(path)?;
             if is_new {
-                writeln!(file, "# loc: language of file extensions shared by several languages, per project.")?;
-                writeln!(file, "# Format: .<extension> <language> <project directory>")?;
+                writeln!(file, "# loc: languages of file extensions, in one project or, without a directory, everywhere.")?;
+                writeln!(file, "# Format: .<extension> <language> [<project directory>]")?;
             }
             writeln!(file, "{}", format_line(project, ext, lang))
         })();

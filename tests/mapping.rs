@@ -8,23 +8,45 @@ use loc::mapping::*;
 
 #[test]
 fn parse_config() {
-    let entries = parse("# comment\n\
-                         \n\
-                         .pl Prolog /home/me/some project\n\
-                         pl perl /home/me/other\n\
-                         .pl Python /home/me/bad\n\
-                         .rs Rust /home/me/bad\n\
-                         .pl\n");
-    assert_eq!(entries.len(), 2);
-    assert_eq!(entries[&(PathBuf::from("/home/me/some project"), "pl".to_string())], Lang::Prolog);
-    assert_eq!(entries[&(PathBuf::from("/home/me/other"), "pl".to_string())], Lang::Perl);
+    let config = parse("# comment\n\
+                        \n\
+                        .pl Prolog /home/me/some project\n\
+                        pl perl /home/me/other\n\
+                        .rs Rust /home/me/third\n\
+                        .circom C\n\
+                        .cfg plain text\n\
+                        .conf Plain Text /home/me/four\n\
+                        .sh BourneShell\n\
+                        .pl Klingon /home/me/bad\n\
+                        .pl\n");
+    let project = |dir: &str, ext: &str| config.per_project[&(PathBuf::from(dir), ext.to_string())];
+    assert_eq!(config.per_project.len(), 4);
+    assert_eq!(project("/home/me/some project", "pl"), Lang::Prolog);
+    assert_eq!(project("/home/me/other", "pl"), Lang::Perl);
+    assert_eq!(project("/home/me/third", "rs"), Lang::Rust);
+    assert_eq!(project("/home/me/four", "conf"), Lang::Text);
+    assert_eq!(config.everywhere.len(), 3);
+    assert_eq!(config.everywhere["circom"], Lang::C);
+    assert_eq!(config.everywhere["cfg"], Lang::Text);
+    assert_eq!(config.everywhere["sh"], Lang::BourneShell);
 }
 
 #[test]
 fn format_line_round_trips() {
     let project = Path::new("/home/me/some project");
-    let entries = parse(&format_line(project, "pl", Lang::Prolog));
-    assert_eq!(entries[&(project.to_path_buf(), "pl".to_string())], Lang::Prolog);
+    let config = parse(&format_line(project, "pl", Lang::Prolog));
+    assert_eq!(config.per_project[&(project.to_path_buf(), "pl".to_string())], Lang::Prolog);
+}
+
+#[test]
+fn lang_from_name() {
+    assert_eq!(Lang::from_name("c"), Some(Lang::C));
+    assert_eq!(Lang::from_name("Plain Text"), Some(Lang::Text));
+    assert_eq!(Lang::from_name("text"), Some(Lang::Text));
+    assert_eq!(Lang::from_name("C++"), Some(Lang::Cpp));
+    assert_eq!(Lang::from_name("cpp"), Some(Lang::Cpp));
+    assert_eq!(Lang::from_name("Klingon"), None);
+    assert_eq!(Lang::from_name("Unrecognized"), None);
 }
 
 #[test]

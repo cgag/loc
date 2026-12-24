@@ -35,8 +35,21 @@ pub struct LangTotal {
     pub count: Count,
 }
 
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Copy, Clone)]
-pub enum Lang {
+// Defines `Lang` and `Lang::ALL`, every variant in order, so names can be looked up.
+macro_rules! langs {
+    ($($lang:ident,)*) => {
+        #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Copy, Clone)]
+        pub enum Lang {
+            $($lang,)*
+        }
+
+        impl Lang {
+            pub const ALL: &'static [Lang] = &[$(Lang::$lang,)*];
+        }
+    };
+}
+
+langs! {
     ActionScript,
     AsciiDoc,
     Ada,
@@ -179,6 +192,17 @@ pub enum Lang {
 use self::Lang::*;
 
 impl Lang {
+    /// The language named `name`, ignoring case: either the name loc shows, like
+    /// "Plain Text" or "C++", or its one-word form, like "Text" or "Cpp".
+    pub fn from_name(name: &str) -> Option<Lang> {
+        let name = name.trim();
+        Lang::ALL.iter().cloned().find(|&lang| {
+            lang != Unrecognized
+                && (lang.to_s().eq_ignore_ascii_case(name)
+                    || format!("{:?}", lang).eq_ignore_ascii_case(name))
+        })
+    }
+
     pub fn to_s(&self) -> &str {
         match *self {
             ActionScript     => "ActionScript",
