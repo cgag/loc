@@ -225,3 +225,8 @@ fn files_reports_skipped_extensions() {
     let out = run(&dir, &["."], &home);
     assert!(out.stderr.is_empty(), "{}", String::from_utf8_lossy(&out.stderr));
 }
+
+#[test]
+fn f_is_short_for_files() {
+    assert_eq!(loc("tests/data", &["-f", "nested.py"]), loc("tests/data", &["--files", "nested.py"]));
+}

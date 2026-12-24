@@ -141,6 +141,7 @@ fn main() {
         .arg(Arg::with_name("files")
              .required(false)
              .long("files")
+             .short("f")
              .takes_value(false)
              .help("Show stats for individual files"))
         .arg(Arg::with_name("json")

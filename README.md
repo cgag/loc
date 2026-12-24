@@ -74,7 +74,7 @@ $ loc ci benches
 --------------------------------------------------------------------------------
 ```
 
-To see stats for *each file* parsed, pass the `--files` flag:
+To see stats for *each file* parsed, pass the `--files` (or `-f`) flag:
 
 ```sh
 $ loc --files src
