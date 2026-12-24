@@ -6,6 +6,7 @@ use std::fs::File;
 use std::cmp::{max, min};
 use std::fmt;
 use std::io::prelude::*;
+use std::io::BufReader;
 
 use memchr::memchr;
 use smallvec::*;
@@ -364,7 +365,26 @@ pub fn ambiguous_langs(ext: &str) -> Option<&'static [Lang]> {
     }
 }
 
+/// The language of a file: from its name, or for scripts without a known extension,
+/// like `bin/deploy` or `tool.cgi`, from the interpreter their #! line names.
 pub fn lang_from_ext(filepath: &str) -> Lang {
+    let path = Path::new(filepath);
+    // Without an extension, the #! line says more than the name, as for a script called `r`.
+    if path.extension().is_none() {
+        if let Some(ext) = shebang_ext(path) {
+            return lang_for_ext(ext);
+        }
+    }
+    match lang_from_name(filepath) {
+        Unrecognized if path.extension().is_some() => {
+            shebang_ext(path).map_or(Unrecognized, lang_for_ext)
+        }
+        lang => lang,
+    }
+}
+
+/// The language of a file from its name alone, without reading it.
+pub fn lang_from_name(filepath: &str) -> Lang {
     let path = Path::new(filepath);
     let file_name_lower = path.file_name()
         .expect("no filename?")
@@ -381,19 +401,16 @@ pub fn lang_from_ext(filepath: &str) -> Lang {
     } else {
         match path.extension() {
             Some(os_str) => os_str.to_str().expect("path to_str").to_lowercase(),
-            None => {
-                if let Some(ext) = check_shebang(path) {
-                    ext
-                } else {
-                    file_name_lower
-                }
-            }
+            None => file_name_lower,
         }
     };
+    lang_for_ext(&ext)
+}
 
+fn lang_for_ext(ext: &str) -> Lang {
     // NOTE(cgag): while we lifted most of this from tokei, we support a few
     // more extensions in some places, can't just assume it's the same.
-    match &*ext {
+    match ext {
         "4th" | "forth" | "fr" | "frt" | "fth" | "f83" | "fb" | "fpm" | "e4" | "rx" | "ft" => Forth,
         "ada" | "adb" | "ads" | "pad" => Ada,
         "agda" => Agda,
@@ -1031,59 +1048,49 @@ fn without_bom(mut bytes: Vec<u8>) -> Vec<u8> {
     String::from_utf16_lossy(&units).into_bytes()
 }
 
-fn check_shebang(path: &Path) -> Option<String> {
-    let mfile = File::open(path);
-    let mut file = match mfile {
-        Ok(file) => file,
-        Err(_) => {
-            // TODO(cgag): print warning
-            return None;
-        }
-    };
-    let mut bytes = vec![];
-    // TODO(cgag): don't need to read full file, just first line
-    file.read_to_end(&mut bytes).expect("nani?!");
-    let s = String::from_utf8_lossy(&bytes);
-
-    let first_line = s.lines().next();
-    if first_line.is_none() {
-        return None;
+/// The extension of the language a script's #! line runs it with: "py" for
+/// `#!/usr/bin/env python3`, `#!/usr/local/bin/python3.12 -u` or
+/// `#!/usr/bin/env -S python3 -u`.
+fn shebang_ext(path: &Path) -> Option<&'static str> {
+    let file = File::open(path).ok()?;
+    let mut first_line = vec![];
+    BufReader::new(file.take(1024)).read_until(b'\n', &mut first_line).ok()?;
+    let line = String::from_utf8_lossy(&first_line);
+    let mut words = line.strip_prefix("#!")?.split_whitespace();
+    let program_name = |word: &str| word.rsplit('/').next().unwrap_or(word).to_lowercase();
+    let mut program = program_name(words.next()?);
+    if program == "env" {
+        // Skip env's options, like -S, and variables it sets, like PATH=/bin.
+        program = program_name(words.find(|w| !w.starts_with('-') && !w.contains('='))?);
     }
-
-    // credit to polyglot (ats line counter) for these shebangs
-    let ext = match first_line.expect("it's some, i'm sure of it") {
-        "#!python"
-      | "#!python2"
-      | "#!python3"
-      | "#!/bin/python"
-      | "#!/bin/python2"
-      | "#!/bin/python3"
-      | "#!/usr/bin/env python"
-      | "#!/usr/bin/env python2"
-      | "#!/usr/bin/env python3" => "py",
-
-        "#!/usr/bin/env bash"
-      | "#!/usr/bin/env sh"
-      | "#!/bin/bash"
-      | "#!/bin/sh" => "sh",
-
-
-        "#!/usr/bin/env perl"
-      | "#!/usr/bin/env perl6"
-      | "#!/bin/perl"
-      | "#!/bin/perl6"
-      | "#!/usr/bin/perl" => "pl",
-
-        "#!/usr/bin/env stack"
-      | "#!/usr/bin/env runhaskell" => "hs",
-
-        "#!/usr/bin/csh"      => "csh",
-        "#!/usr/bin/env node" => "js",
-        "#!/usr/bin/ruby"     => "rb",
-        "#!/usr/bin/env ruby" => "rb",
-
-        _ => return None
+    // python3.12 is python, tclsh8.6 is tclsh.
+    let ext = match program.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.') {
+        "python" | "pypy" => "py",
+        "sh" | "bash" | "dash" | "ash" | "ksh" | "mksh" => "sh",
+        "zsh" => "zsh",
+        "csh" | "tcsh" => "csh",
+        "perl" => "pm",
+        "ruby" | "jruby" => "rb",
+        "node" | "nodejs" => "js",
+        "ts-node" => "ts",
+        "php" => "php",
+        "lua" | "luajit" => "lua",
+        "tclsh" | "wish" => "tcl",
+        "awk" | "gawk" | "mawk" | "nawk" => "awk",
+        "rscript" => "r",
+        "julia" => "jl",
+        "elixir" => "exs",
+        "runhaskell" | "runghc" | "stack" => "hs",
+        "nu" => "nu",
+        "pwsh" | "powershell" => "ps1",
+        "make" | "gmake" => "makefile",
+        "racket" | "guile" | "sbcl" | "clisp" => "lisp",
+        "groovy" => "groovy",
+        "scala" => "scala",
+        "swift" => "swift",
+        "dart" => "dart",
+        "crystal" => "cr",
+        _ => return None,
     };
-
-    Some(String::from(ext))
+    Some(ext)
 }

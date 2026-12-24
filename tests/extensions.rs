@@ -24,3 +24,36 @@ fn common_extensions_are_recognized() {
         assert_eq!(lang_from_ext(path), lang, "{}", path);
     }
 }
+
+#[test]
+fn scripts_are_recognized_by_their_shebang() {
+    let dir = concat!(env!("CARGO_TARGET_TMPDIR"), "/shebangs");
+    let _ = std::fs::remove_dir_all(dir);
+    std::fs::create_dir_all(dir).unwrap();
+    let expected = [
+        ("py-env", "#!/usr/bin/env python3", Lang::Python),
+        ("py-version", "#!/usr/local/bin/python3.12 -u", Lang::Python),
+        ("py-env-s", "#!/usr/bin/env -S python3 -u", Lang::Python),
+        ("bash-env", "#!/usr/bin/env -i PATH=/bin bash", Lang::BourneShell),
+        ("sh-space", "#! /bin/sh", Lang::BourneShell),
+        ("sh-crlf", "#!/bin/sh\r", Lang::BourneShell),
+        ("zsh", "#!/usr/bin/env zsh", Lang::Zsh),
+        ("perl", "#!/usr/bin/perl -w", Lang::Perl),
+        ("node", "#!/usr/bin/env node", Lang::JavaScript),
+        ("tcl", "#!/usr/bin/env tclsh8.6", Lang::Tcl),
+        ("make", "#!/usr/bin/make -f", Lang::Makefile),
+        // The #! line wins over a name that looks like an extension.
+        ("r", "#!/usr/bin/env python", Lang::Python),
+        // And it's used for extensions loc doesn't know.
+        ("tool.cgi", "#!/usr/bin/perl", Lang::Perl),
+        // But not over ones it does.
+        ("tool.rb", "#!/bin/sh", Lang::Ruby),
+        ("deno", "#!/usr/bin/env deno", Lang::Unrecognized),
+        ("plain", "no shebang", Lang::Unrecognized),
+    ];
+    for &(name, first_line, lang) in expected.iter() {
+        let path = format!("{}/{}", dir, name);
+        std::fs::write(&path, format!("{}\nx\n", first_line)).unwrap();
+        assert_eq!(lang_from_ext(&path), lang, "{}", first_line);
+    }
+}

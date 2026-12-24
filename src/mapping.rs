@@ -15,12 +15,12 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
-use super::{ambiguous_langs, lang_from_ext, Lang};
+use super::{ambiguous_langs, lang_from_name, Lang};
 
 type Key = (PathBuf, String);
 
 pub enum Resolution {
-    /// Not an ambiguous file, use `lang_from_ext`.
+    /// No choice applies: use `lang_from_ext`.
     NotAmbiguous,
     Known(Lang),
     /// The user has to be asked: call `ask` with the project and extension.
@@ -137,7 +137,7 @@ fn file_ext(filepath: &str) -> Option<String> {
 
 /// Special file names, like Makefile.PL or CMakeLists.txt, win over their extension.
 fn named_specially(filepath: &str, ext: &str) -> bool {
-    lang_from_ext(filepath) != lang_from_ext(&format!("x.{}", ext))
+    lang_from_name(filepath) != lang_from_name(&format!("x.{}", ext))
 }
 
 impl Mapping {
