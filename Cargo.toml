@@ -23,3 +23,4 @@ smallvec      = "1.8.0"
 [profile.release]
 incremental = false
 lto = true
+strip = true
