@@ -14,14 +14,15 @@ Counting just the dragonflybsd codebase (~9 million lines):
 
 ### Installation
 
-There are binaries available on the [releases page](https://github.com/cgag/loc/releases), thanks to the wonderful rust-everywhere project and travisci. For anyone familiar with Rust there's `cargo install loc`.
-If you want to install Rust/Cargo, this is probably the easiest way: [https://www.rustup.rs/](https://www.rustup.rs/).
+Each release on the [releases page](https://github.com/cgag/loc/releases) has binaries for Linux (x86_64 and
+arm64, statically linked), macOS (Intel and Apple Silicon) and Windows (x86_64), with a `SHA256SUMS` file to check
+them against. For anyone familiar with Rust there's `cargo install loc`, or
+`cargo install --git https://github.com/cgag/loc` for the latest master. If you want to install Rust/Cargo, this is
+probably the easiest way: [https://www.rustup.rs/](https://www.rustup.rs/).
 
-#### Windows
-
-`loc` should now compile on Windows, but you can also run it under Windows using linux emulation:
-
-> You can run `loc` on Windows 10 Anniversary Update build 14393 or later using the [Windows Subsystem for Linux](https://msdn.microsoft.com/de-de/commandline/wsl/install_guide?f=255&MSPPError=-2147217396). Simply download the Linux distribution from the [releases page](https://github.com/cgag/loc/releases), and run it in `bash` using a WSL-compatible path (e.g. `/mnt/c/Users/Foo/Repo/` instead of `C:\Users\Foo\Repo`).
+To make a release, bump the version in `Cargo.toml`, commit, and push a matching tag (like `v0.5.0`). The
+[release workflow](.github/workflows/release.yml) builds the binaries and publishes the release. Running the
+workflow by hand from the Actions tab builds them without publishing anything.
 
 ### Usage
 
